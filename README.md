@@ -29,7 +29,8 @@ Abra no **Expo Go** (Android) lendo o QR code. Não é necessário Android SDK l
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 2. Rode `supabase/migrations/0001_fila_do_dia.sql` no SQL Editor do projeto.
-3. Crie o usuário em Supabase Auth (e-mail/senha).
+3. Crie o usuário em **Authentication → Users** (e-mail/senha).
+   O login via GitHub no dashboard do Supabase é só do painel; ele não cria usuário para o app.
 4. Reinicie o Expo e entre em **Ajustes → Sincronização**.
 
 Sem essas variáveis o app funciona 100% offline no SQLite.

@@ -254,14 +254,15 @@ export default function SettingsScreen() {
             ) : (
               <View className="mt-2 gap-2">
                 <Text className="text-xs text-slate-500 dark:text-slate-400">
-                  Entre com a conta do Order Flow para puxar e enviar os leads.
+                  Entre com o usuário do Fila do Dia (criado no Supabase Auth) para puxar e enviar
+                  os leads.
                 </Text>
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
                   placeholder="E-mail"
                   placeholderTextColor={muted}
-                  accessibilityLabel="E-mail da conta Order Flow"
+                  accessibilityLabel="E-mail da conta Fila do Dia"
                   autoCapitalize="none"
                   keyboardType="email-address"
                   inputMode="email"
@@ -274,7 +275,7 @@ export default function SettingsScreen() {
                   onChangeText={setPassword}
                   placeholder="Senha"
                   placeholderTextColor={muted}
-                  accessibilityLabel="Senha da conta Order Flow"
+                  accessibilityLabel="Senha da conta Fila do Dia"
                   secureTextEntry
                   autoComplete="current-password"
                   textContentType="password"
