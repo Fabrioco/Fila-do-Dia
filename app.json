@@ -2,7 +2,7 @@
   "expo": {
     "name": "Fila do Dia",
     "slug": "fila-do-dia",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "filadodia",
@@ -35,7 +35,14 @@
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#208AEF",
+          "defaultChannel": "fila-do-dia"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

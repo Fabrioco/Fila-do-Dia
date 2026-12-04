@@ -11,6 +11,7 @@ import { listFollowUps, registerTouch } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { formatDue } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
+import { syncRoutineReminders } from '@/lib/notifications';
 import type { Lead, TouchType } from '@/types';
 
 function nextTouch(lead: Lead): TouchType {
@@ -29,6 +30,7 @@ export default function FollowUpsScreen() {
     try {
       setLeads(await listFollowUps(db));
       setError(null);
+      void syncRoutineReminders(db);
     } catch (cause) {
       setLeads([]);
       setError(errorMessage(cause, 'Não foi possível carregar os follow-ups. Tente novamente.'));

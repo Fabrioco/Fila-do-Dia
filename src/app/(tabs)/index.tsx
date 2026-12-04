@@ -15,6 +15,7 @@ import { useDatabase } from '@/db/provider';
 import { getDashboard } from '@/db/settings';
 import { formatLongDate } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
+import { syncRoutineReminders } from '@/lib/notifications';
 import type { Dashboard, Lead } from '@/types';
 
 export default function TodayScreen() {
@@ -34,6 +35,7 @@ export default function TodayScreen() {
       setDashboard(data);
       setQueue(next);
       setError(null);
+      void syncRoutineReminders(db);
     } catch (cause) {
       setQueue([]);
       setError(errorMessage(cause, 'Não foi possível carregar a fila de hoje. Tente novamente.'));
@@ -65,6 +67,11 @@ export default function TodayScreen() {
   const sent = dashboard?.sentToday ?? 0;
   const goal = dashboard?.dailyGoal ?? 20;
   const percent = goal > 0 ? Math.min(100, Math.round((sent / goal) * 100)) : 0;
+  const weeklySent = dashboard?.sentThisWeek ?? 0;
+  const weeklyGoal = dashboard?.weeklyGoal ?? 100;
+  const weeklyPercent =
+    weeklyGoal > 0 ? Math.min(100, Math.round((weeklySent / weeklyGoal) * 100)) : 0;
+  const streak = dashboard?.streak ?? 0;
 
   return (
     <Screen>
@@ -113,6 +120,38 @@ export default function TodayScreen() {
               {sent >= goal
                 ? 'Meta batida. Pode parar por hoje.'
                 : `Faltam ${goal - sent} contatos para bater a meta.`}
+            </Text>
+          </Card>
+
+          <Card>
+            <View className="flex-row items-end justify-between">
+              <View>
+                <Text className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                  Meta da semana
+                </Text>
+                <Text className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-50">
+                  {weeklySent}{' '}
+                  <Text className="text-base font-semibold text-slate-400 dark:text-slate-500">
+                    / {weeklyGoal}
+                  </Text>
+                </Text>
+              </View>
+              <Text className="text-sm font-bold text-brand-600 dark:text-brand-400">
+                {weeklyPercent}%
+              </Text>
+            </View>
+
+            <View className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <View
+                className="h-2 rounded-full bg-brand-600"
+                style={{ width: `${weeklyPercent}%` }}
+              />
+            </View>
+
+            <Text className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              {streak > 0
+                ? `Sequência de ${streak} dia${streak === 1 ? '' : 's'} batendo a meta diária.`
+                : 'Bata a meta de hoje para começar uma sequência.'}
             </Text>
           </Card>
 

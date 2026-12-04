@@ -26,6 +26,7 @@ import { getLead, listInteractions, registerTouch, saveNotes, setLeadStatus } fr
 import { useDatabase } from '@/db/provider';
 import { formatDateTime, formatDue } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
+import { syncRoutineReminders } from '@/lib/notifications';
 import { formatPhone } from '@/lib/phone';
 import { openWhatsAppChat } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Interaction, type Lead, type LeadStatus, type TouchType } from '@/types';
@@ -84,6 +85,7 @@ export default function LeadDetailScreen() {
         setInteractions(await listInteractions(db, found.id));
       }
       setLoadError(null);
+      void syncRoutineReminders(db);
     } catch (cause) {
       setLoadError(errorMessage(cause, 'Não foi possível carregar este lead.'));
     } finally {

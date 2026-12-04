@@ -51,7 +51,10 @@ export type Interaction = {
 
 export type Dashboard = {
   sentToday: number;
+  sentThisWeek: number;
   dailyGoal: number;
+  weeklyGoal: number;
+  streak: number;
   novos: number;
   followUps: number;
   respondeu: number;
