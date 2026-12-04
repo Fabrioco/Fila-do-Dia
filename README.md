@@ -49,10 +49,17 @@ conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
 
 ### Mensagens personalizadas
 
-Ao tocar em **Preparar M1**, **Preparar FU1** ou **Preparar FU2**, o app monta três variações
-locais usando os dados públicos do lead (nome, bairro/cidade, nota e avaliações). Você escolhe uma
-variação, edita o texto se quiser e só então abre o WhatsApp. Nenhuma mensagem é enviada
-automaticamente.
+Ao tocar em **Preparar M1**, **Preparar FU1** ou **Preparar FU2**, o app monta variações locais
+usando os dados públicos do lead (nome, bairro/cidade, nota e avaliações). A primeira opção da M1
+é a variação **Conversa**, no estilo:
+
+> Opa, tudo bem? Aqui é o Fabrício, de Monte Mor, aqui do lado. Vi vocês aqui no bairro, vocês
+> estão com 4,8 de avaliação, o movimento deve ser forte. Pergunta rápida: quando bate o pico,
+> vocês ainda recebem pedido tudo aqui no WhatsApp? […] Quer que eu te mostre como ficaria o
+> cardápio de vocês? Deixo pronto em 10 min.
+
+Você escolhe uma variação, edita o texto se quiser e só então abre o WhatsApp. Nenhuma mensagem é
+enviada automaticamente.
 
 Também há a opção **Abrir Meta AI**:
 

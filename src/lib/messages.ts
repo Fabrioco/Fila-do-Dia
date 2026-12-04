@@ -10,9 +10,21 @@ export type MessageVariant = {
 };
 
 const KIT_FACTS = 'R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.';
+const SENDER_NAME = 'Fabrício';
+const SENDER_CITY = 'Monte Mor';
+
+function ratingShort(lead: MessageLead): string | null {
+  if (lead.nota == null) return null;
+  return `${lead.nota.toFixed(1).replace('.', ',')} de avaliação`;
+}
 
 function place(lead: MessageLead): string {
   return lead.bairro?.trim() || lead.cidade?.trim() || 'sua região';
+}
+
+function atPlace(lead: MessageLead): string {
+  if (lead.bairro?.trim()) return `no ${lead.bairro.trim()}`;
+  return `em ${lead.cidade?.trim() || 'sua região'}`;
 }
 
 function formatCount(value: number): string {
@@ -37,16 +49,23 @@ function firstName(lead: MessageLead): string {
 
 /**
  * Mensagens geradas localmente a partir dos dados públicos do lead.
- * Fatos permitidos: R$ 29,90/mês, 14 dias grátis sem cartão,
- * sem fidelidade e sem taxa por pedido. Nada além disso.
+ * Fatos permitidos: R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade,
+ * sem taxa por pedido, link próprio, PIX, pedido organizado para a cozinha,
+ * sem a comissão de 30% do iFood, sem erro de anotação e cardápio em 10 min.
  */
 export function buildMessageVariants(lead: MessageLead, type: TouchType): MessageVariant[] {
   const nome = firstName(lead);
   const where = place(lead);
   const rating = ratingLine(lead);
+  const nota = ratingShort(lead);
 
   if (type === 'm1') {
     return [
+      {
+        id: 'conversa',
+        label: 'Conversa',
+        text: `Opa, tudo bem? Aqui é o ${SENDER_NAME}, de ${SENDER_CITY}, aqui do lado.\nVi vocês aqui ${atPlace(lead)}${nota ? `, vocês estão com ${nota}` : ''}, o movimento deve ser forte.\nPergunta rápida: quando bate o pico, vocês ainda recebem pedido tudo aqui no WhatsApp? Tipo "1 lanche + 1 suco, entrega ${atPlace(lead)}"?\nEu montei o OrderFlow pra galera daqui da nossa região. Te entrego um link só seu, o cliente monta o pedido, paga no PIX e já cai organizado pra cozinha. Sem iFood comendo 30%, sem erro de anotação.\nQuer que eu te mostre como ficaria o cardápio de vocês? Deixo pronto em 10 min.`,
+      },
       {
         id: 'prova-social',
         label: 'Prova social',
@@ -122,6 +141,7 @@ export function buildMessage(lead: MessageLead, type: TouchType): string {
 export function buildMetaAiPrompt(lead: Lead, type: TouchType): string {
   const phone = waPhone(lead.telefone);
   const rating = ratingLine(lead);
+  const nota = ratingShort(lead);
 
   const data = [
     `- Nome: ${lead.nome || 'não informado'}`,
@@ -131,6 +151,16 @@ export function buildMetaAiPrompt(lead: Lead, type: TouchType): string {
     rating ? `- Google: ${rating}` : null,
   ].filter((line): line is string => line !== null);
 
+  const template = [
+    `Opa, tudo bem? Aqui é o ${SENDER_NAME}, de ${SENDER_CITY}, aqui do lado.`,
+    `Vi a ${lead.nome || 'sua lanchonete'} aqui ${atPlace(lead)}${
+      nota ? `, vocês estão com ${nota}` : ''
+    }, o movimento deve ser forte.`,
+    `Pergunta rápida: quando bate o pico, vocês ainda recebem pedido tudo aqui no WhatsApp? Tipo "1 lanche + 1 suco, entrega ${atPlace(lead)}"?`,
+    'Eu montei o OrderFlow pra galera daqui da nossa região. Te entrego um link só seu, o cliente monta o lanche, paga no PIX e já cai organizado pra cozinha. Sem iFood comendo 30%, sem erro de anotação.',
+    'Quer que eu te mostre como ficaria o cardápio de vocês? Deixo pronto em 10 min.',
+  ].join('\n');
+
   return [
     'Preciso de uma mensagem de prospecção do Order Flow para o lead abaixo.',
     '',
@@ -139,13 +169,22 @@ export function buildMetaAiPrompt(lead: Lead, type: TouchType): string {
     '',
     `ETAPA: ${TOUCH_LABEL[type]}`,
     '',
+    'MODELO OBRIGATÓRIO (siga a estrutura e o tom; substitua os dados pelos do lead):',
+    '"""',
+    template,
+    '"""',
+    '',
     'REGRAS:',
-    '- Escreva em português do Brasil, com tom natural e direto.',
-    '- Use no máximo 4 frases curtas.',
-    '- Fatos permitidos: R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.',
-    '- Não invente preço, prazo, desconto, número de clientes ou funcionalidade.',
+    '- Escreva em português do Brasil, com tom de conversa, próximo e direto.',
+    '- Mantenha a estrutura: saudação, contexto do lead, pergunta sobre pedidos no WhatsApp, apresentação do OrderFlow e convite para ver o cardápio.',
+    '- Use no máximo 5 parágrafos curtos, como no modelo.',
+    '- Use o nome do lead com o artigo correto (a lanchonete, o restaurante, a pizzaria).',
+    '- Adapte "lanche" para o tipo do negócio quando fizer sentido.',
+    '- Se não houver bairro, use a cidade. Se não houver nota, omita a menção à avaliação.',
+    '- Fatos que você pode usar: link próprio por cliente, cliente monta o pedido, pagamento via PIX, pedido organizado para a cozinha, sem a comissão de 30% do iFood, sem erro de anotação, cardápio pronto em 10 minutos, R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.',
+    '- Não invente números, clientes, descontos, prazos ou funcionalidades fora dessa lista.',
     '- Não invente outro telefone. O link deve usar exatamente o telefone informado.',
-    '- Para FU1 e FU2, retome a conversa sem parecer cobrança.',
+    '- Para FU1 e FU2, adapte o modelo para uma retomada curta, sem repetir a apresentação inteira.',
     '',
     'RESPONDA EXATAMENTE NESTE FORMATO:',
     'MENSAGEM:',

@@ -274,6 +274,11 @@ Fatos permitidos:
 - 14 dias grátis, sem cartão.
 - Sem fidelidade.
 - Sem taxa por pedido.
+- Link próprio por cliente.
+- Cliente monta o pedido, paga via PIX e o pedido chega organizado para a cozinha.
+- Sem a comissão de 30% do iFood (confirmar a taxa vigente antes de usar o número).
+- Sem erro de anotação.
+- Cardápio pronto em até 10 minutos.
 
 Proibido inventar: número de clientes, posição no Google, garantia de vendas, descontos,
 prazos de contrato, funcionalidades que o produto não tem.
