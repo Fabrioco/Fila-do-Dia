@@ -1,0 +1,189 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+
+import { LeadCard } from '@/components/lead-card';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Screen } from '@/components/ui/screen';
+import { Stat } from '@/components/ui/stat';
+import { listQueue, registerTouch } from '@/db/leads';
+import { useDatabase } from '@/db/provider';
+import { getDashboard } from '@/db/settings';
+import { formatLongDate } from '@/lib/date';
+import { buildMessage } from '@/lib/messages';
+import { openWhatsApp } from '@/lib/whatsapp';
+import type { Dashboard, Lead } from '@/types';
+
+export default function TodayScreen() {
+  const db = useDatabase();
+  const router = useRouter();
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [queue, setQueue] = useState<Lead[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    const data = await getDashboard(db);
+    const remaining = Math.max(data.dailyGoal - data.sentToday, 0);
+    const next = await listQueue(db, remaining);
+    setDashboard(data);
+    setQueue(next);
+  }, [db]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  const openLead = useCallback(
+    (lead: Lead) => {
+      router.push({ pathname: '/lead/[id]', params: { id: lead.id } });
+    },
+    [router],
+  );
+
+  const sendM1 = useCallback(
+    async (lead: Lead) => {
+      const text = buildMessage(lead, 'm1');
+      try {
+        await openWhatsApp(lead.telefone, text);
+      } catch {
+        Alert.alert(
+          'Não consegui abrir o WhatsApp',
+          'Confira se o WhatsApp está instalado neste aparelho.',
+        );
+        return;
+      }
+
+      Alert.alert('Mensagem aberta', 'Você enviou a mensagem no WhatsApp?', [
+        { text: 'Ainda não', style: 'cancel' },
+        {
+          text: 'Sim, enviei',
+          onPress: () => {
+            void registerTouch(db, lead, 'm1', text)
+              .then(load)
+              .catch((error: unknown) =>
+                Alert.alert(
+                  'Erro ao salvar',
+                  error instanceof Error ? error.message : String(error),
+                ),
+              );
+          },
+        },
+      ]);
+    },
+    [db, load],
+  );
+
+  const sent = dashboard?.sentToday ?? 0;
+  const goal = dashboard?.dailyGoal ?? 20;
+  const percent = goal > 0 ? Math.min(100, Math.round((sent / goal) * 100)) : 0;
+
+  return (
+    <Screen>
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#208aef" />
+        }
+      >
+        <View className="gap-4">
+          <View>
+            <Text className="text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+              Fila do Dia
+            </Text>
+            <Text className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-50">
+              {formatLongDate()}
+            </Text>
+            <Text className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Envio manual pelo WhatsApp. O app só prepara o texto.
+            </Text>
+          </View>
+
+          <Card>
+            <View className="flex-row items-end justify-between">
+              <View>
+                <Text className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                  Meta de hoje
+                </Text>
+                <Text className="mt-1 text-3xl font-black text-slate-900 dark:text-slate-50">
+                  {sent}{' '}
+                  <Text className="text-base font-semibold text-slate-400 dark:text-slate-500">
+                    / {goal}
+                  </Text>
+                </Text>
+              </View>
+              <Text className="text-sm font-bold text-brand-600 dark:text-brand-400">
+                {percent}%
+              </Text>
+            </View>
+
+            <View className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <View className="h-2 rounded-full bg-brand-600" style={{ width: `${percent}%` }} />
+            </View>
+
+            <Text className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              {sent >= goal
+                ? 'Meta batida. Pode parar por hoje.'
+                : `Faltam ${goal - sent} contatos para bater a meta.`}
+            </Text>
+          </Card>
+
+          <View className="flex-row gap-2">
+            <Stat label="Novos" value={dashboard?.novos ?? 0} tone="brand" />
+            <Stat label="Follow-ups" value={dashboard?.followUps ?? 0} tone="warning" />
+            <Stat label="Respostas" value={dashboard?.respondeu ?? 0} tone="success" />
+          </View>
+
+          <View className="flex-row items-center justify-between">
+            <Text className="text-base font-bold text-slate-900 dark:text-slate-50">
+              Fila de hoje
+            </Text>
+            <Text className="text-xs text-slate-500 dark:text-slate-400">
+              {queue.length} lead(s)
+            </Text>
+          </View>
+
+          {queue.length === 0 ? (
+            <EmptyState
+              icon={sent >= goal ? 'trophy-outline' : 'checkmark-done-outline'}
+              title={sent >= goal ? 'Meta batida!' : 'Nada na fila agora'}
+              description={
+                sent >= goal
+                  ? 'Você já enviou a quantidade planejada para hoje. Volte amanhã.'
+                  : 'Todos os leads novos já foram trabalhados. Veja os follow-ups.'
+              }
+            />
+          ) : (
+            queue.map((lead) => (
+              <LeadCard
+                key={lead.id}
+                lead={lead}
+                actionLabel="Abrir M1"
+                onAction={() => void sendM1(lead)}
+                onOpen={() => openLead(lead)}
+              />
+            ))
+          )}
+
+          <Button
+            label="Ver follow-ups do dia"
+            variant="ghost"
+            onPress={() => router.push('/followups')}
+          />
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
