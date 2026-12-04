@@ -20,6 +20,9 @@ e o projeto usa [SemVer](https://semver.org/lang/pt-BR/).
   nota e avaliações do lead.
 - Prévia editável antes de abrir o WhatsApp, com opção de copiar a mensagem.
 - Botões **Preparar M1/FU1/FU2** em Hoje, Follow-ups e detalhe do lead.
+- Opção **Abrir Meta AI**: envia um prompt com os dados do lead para a conversa da Meta AI no
+  WhatsApp e permite colar a resposta de volta no app.
+- Ao colar a resposta da Meta AI, o app refaz o link `wa.me` com o telefone validado do lead.
 - Versão atualizada para `1.1.0` em `package.json` e `app.json`.
 
 ## [1.0.1] — 2026-12-04

@@ -230,6 +230,8 @@ O app só vê o lead depois de **Ajustes → Sincronizar agora**.
 - [x] Cabeçalhos em português ou inglês e separadores `,`, `;` ou tabulação.
 - [x] Mensagens M1/FU1/FU2 com variações locais (prova social, direta e prévia) e prévia
       editável antes do WhatsApp.
+- [x] Opção de pedir a mensagem à Meta AI pelo WhatsApp e colar a resposta de volta no app,
+      refazendo o link `wa.me` com o telefone validado.
 - [ ] Teste de campo com uma planilha real de leads (depende de uso no aparelho).
 
 ### v1.2 — Rotina e lembretes

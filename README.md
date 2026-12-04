@@ -52,7 +52,18 @@ conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
 Ao tocar em **Preparar M1**, **Preparar FU1** ou **Preparar FU2**, o app monta três variações
 locais usando os dados públicos do lead (nome, bairro/cidade, nota e avaliações). Você escolhe uma
 variação, edita o texto se quiser e só então abre o WhatsApp. Nenhuma mensagem é enviada
-automaticamente e nada é enviado para serviços de IA.
+automaticamente.
+
+Também há a opção **Abrir Meta AI**:
+
+1. O app copia e abre um prompt com os dados do lead e as regras do kit na conversa da Meta AI
+   dentro do WhatsApp (`wa.me/13135550002`).
+2. A Meta AI responde com a mensagem e um link `wa.me`.
+3. Toque em **Colar resposta da IA** no app. Ele extrai a mensagem e refaz o link usando o
+   telefone validado do lead, evitando número inventado.
+
+Esse contato da Meta AI não é uma API oficial e pode variar por país. Se não abrir, use as
+variações locais. Nenhum dado é enviado para fora do WhatsApp além do prompt que você mesmo envia.
 
 ## Estrutura
 

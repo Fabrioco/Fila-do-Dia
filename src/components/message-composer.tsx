@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import { errorMessage } from '@/lib/errors';
-import { buildMessageVariants } from '@/lib/messages';
-import { openWhatsApp } from '@/lib/whatsapp';
+import { buildMessageVariants, buildMetaAiPrompt, extractMetaAiMessage } from '@/lib/messages';
+import { openMetaAi, openWhatsApp } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Lead, type TouchType } from '@/types';
 
 type Props = {
@@ -35,6 +35,7 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
   const [text, setText] = useState(variants[0].text);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fromAi, setFromAi] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const icon = dark ? '#cbd5e1' : '#475569';
@@ -50,8 +51,45 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
     if (id === selected) return;
     setSelected(id);
     setText(value);
+    setFromAi(false);
     setCopied(false);
     setError(null);
+  };
+
+  const askMetaAi = async () => {
+    const prompt = buildMetaAiPrompt(lead, type);
+    setError(null);
+    try {
+      await Clipboard.setStringAsync(prompt);
+      await openMetaAi(prompt);
+    } catch (cause) {
+      setError(
+        errorMessage(
+          cause,
+          'Não foi possível abrir a Meta AI. O prompt foi copiado; cole em outra IA.',
+        ),
+      );
+    }
+  };
+
+  const pasteAiResponse = async () => {
+    try {
+      const raw = await Clipboard.getStringAsync();
+      const message = extractMetaAiMessage(raw);
+      if (!message) {
+        setError(
+          'Não encontrei uma mensagem na área de transferência. Copie a resposta da Meta AI e tente novamente.',
+        );
+        return;
+      }
+      setSelected('meta-ai');
+      setText(message);
+      setFromAi(true);
+      setCopied(false);
+      setError(null);
+    } catch (cause) {
+      setError(errorMessage(cause, 'Não foi possível ler a área de transferência.'));
+    }
   };
 
   const copy = async () => {
@@ -121,7 +159,7 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
               {TOUCH_LABEL[type]} personalizada
             </Text>
             <Text className="text-xs text-slate-500 dark:text-slate-400">
-              Revise e edite antes de abrir o WhatsApp.
+              Escolha uma variação local ou peça à Meta AI.
             </Text>
           </View>
         </View>
@@ -184,8 +222,41 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
               />
 
               <Text className="mt-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
-                Gerada localmente com os dados do lead. O app não envia sozinho: você abre o
-                WhatsApp e confirma o envio.
+                {fromAi
+                  ? 'Mensagem da Meta AI carregada. O link será montado pelo app com o telefone validado do lead.'
+                  : 'Gerada localmente com os dados do lead. O app não envia sozinho: você abre o WhatsApp e confirma o envio.'}
+              </Text>
+            </Card>
+
+            <Card>
+              <View className="flex-row items-center gap-2">
+                <Ionicons name="sparkles-outline" size={16} color={icon} />
+                <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
+                  Gerar com Meta AI
+                </Text>
+              </View>
+              <Text className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                O app abre a conversa da Meta AI no WhatsApp com os dados do lead e as regras do
+                kit. Depois de receber a resposta, toque em{' '}
+                <Text className="font-semibold">Colar resposta da IA</Text> para revisar e montar o
+                link com o telefone validado.
+              </Text>
+              <Button
+                label="Abrir Meta AI"
+                variant="secondary"
+                className="mt-3"
+                icon={<Ionicons name="sparkles" size={16} color={icon} />}
+                onPress={() => void askMetaAi()}
+              />
+              <Button
+                label="Colar resposta da IA"
+                variant="ghost"
+                className="mt-2"
+                onPress={() => void pasteAiResponse()}
+              />
+              <Text className="mt-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                Não é uma integração oficial: o contato da Meta AI pode variar por país. Se não
+                abrir, use as variações locais.
               </Text>
             </Card>
 
