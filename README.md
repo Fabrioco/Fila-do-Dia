@@ -47,6 +47,13 @@ conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
 - Telefones são validados (DDD + 9º dígito) e normalizados para `55...`.
 - Duplicados por telefone ou `place_id` aparecem na prévia e não são importados.
 
+### Mensagens personalizadas
+
+Ao tocar em **Preparar M1**, **Preparar FU1** ou **Preparar FU2**, o app monta três variações
+locais usando os dados públicos do lead (nome, bairro/cidade, nota e avaliações). Você escolhe uma
+variação, edita o texto se quiser e só então abre o WhatsApp. Nenhuma mensagem é enviada
+automaticamente e nada é enviado para serviços de IA.
+
 ## Estrutura
 
 ```

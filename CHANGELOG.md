@@ -16,6 +16,10 @@ e o projeto usa [SemVer](https://semver.org/lang/pt-BR/).
 - Edição manual de nome, cidade, bairro, telefone e Instagram no detalhe do lead, com proteção
   contra telefone duplicado.
 - Atalhos para importar em **Leads** e em **Ajustes → Dados**.
+- Mensagens M1, FU1 e FU2 com três variações geradas localmente a partir de nome, bairro/cidade,
+  nota e avaliações do lead.
+- Prévia editável antes de abrir o WhatsApp, com opção de copiar a mensagem.
+- Botões **Preparar M1/FU1/FU2** em Hoje, Follow-ups e detalhe do lead.
 - Versão atualizada para `1.1.0` em `package.json` e `app.json`.
 
 ## [1.0.1] — 2026-12-04

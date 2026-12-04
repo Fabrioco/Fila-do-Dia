@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { LeadEditForm } from '@/components/lead-edit-form';
+import { MessageComposer } from '@/components/message-composer';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -25,9 +26,8 @@ import { getLead, listInteractions, registerTouch, saveNotes, setLeadStatus } fr
 import { useDatabase } from '@/db/provider';
 import { formatDateTime, formatDue } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
-import { buildMessage } from '@/lib/messages';
 import { formatPhone } from '@/lib/phone';
-import { openWhatsApp, openWhatsAppChat } from '@/lib/whatsapp';
+import { openWhatsAppChat } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Interaction, type Lead, type LeadStatus, type TouchType } from '@/types';
 
 type Action = {
@@ -67,6 +67,7 @@ export default function LeadDetailScreen() {
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [composing, setComposing] = useState<TouchType | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -108,34 +109,9 @@ export default function LeadDetailScreen() {
     }
   }, []);
 
-  const sendTouch = useCallback(
-    async (type: TouchType) => {
-      if (!lead) return;
-      const text = buildMessage(lead, type);
-      try {
-        await openWhatsApp(lead.telefone, text);
-      } catch {
-        Alert.alert(
-          'Não consegui abrir o WhatsApp',
-          'Confira se o WhatsApp está instalado neste aparelho.',
-        );
-        return;
-      }
-
-      Alert.alert(`${TOUCH_LABEL[type]} aberta`, 'Você enviou a mensagem no WhatsApp?', [
-        { text: 'Ainda não', style: 'cancel' },
-        {
-          text: 'Sim, enviei',
-          onPress: () => {
-            void registerTouch(db, lead, type, text)
-              .then(load)
-              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
-          },
-        },
-      ]);
-    },
-    [db, lead, load],
-  );
+  const sendTouch = useCallback((type: TouchType) => {
+    setComposing(type);
+  }, []);
 
   const changeStatus = useCallback(
     (action: Action) => {
@@ -355,7 +331,7 @@ export default function LeadDetailScreen() {
               </Text>
 
               <Button
-                label={chatOnly ? 'Abrir conversa' : `Abrir ${TOUCH_LABEL[touch]}`}
+                label={chatOnly ? 'Abrir conversa' : `Preparar ${TOUCH_LABEL[touch]}`}
                 className="mt-3"
                 onPress={() => void (chatOnly ? openChat() : sendTouch(touch))}
               />
@@ -368,7 +344,7 @@ export default function LeadDetailScreen() {
                       label={TOUCH_LABEL[type]}
                       variant="ghost"
                       className="flex-1"
-                      onPress={() => void sendTouch(type)}
+                      onPress={() => sendTouch(type)}
                     />
                   ))}
               </View>
@@ -456,6 +432,18 @@ export default function LeadDetailScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {composing ? (
+        <MessageComposer
+          lead={lead}
+          type={composing}
+          onClose={() => setComposing(null)}
+          onSent={async (text) => {
+            await registerTouch(db, lead, composing, text);
+            await load();
+          }}
+        />
+      ) : null}
 
       {editing ? (
         <Modal visible animationType="slide" onRequestClose={() => setEditing(false)}>

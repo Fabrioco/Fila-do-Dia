@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { LeadCard } from '@/components/lead-card';
+import { MessageComposer } from '@/components/message-composer';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -14,8 +15,6 @@ import { useDatabase } from '@/db/provider';
 import { getDashboard } from '@/db/settings';
 import { formatLongDate } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
-import { buildMessage } from '@/lib/messages';
-import { openWhatsApp } from '@/lib/whatsapp';
 import type { Dashboard, Lead } from '@/types';
 
 export default function TodayScreen() {
@@ -25,6 +24,7 @@ export default function TodayScreen() {
   const [queue, setQueue] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [composing, setComposing] = useState<Lead | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -60,34 +60,6 @@ export default function TodayScreen() {
       router.push({ pathname: '/lead/[id]', params: { id: lead.id } });
     },
     [router],
-  );
-
-  const sendM1 = useCallback(
-    async (lead: Lead) => {
-      const text = buildMessage(lead, 'm1');
-      try {
-        await openWhatsApp(lead.telefone, text);
-      } catch {
-        Alert.alert(
-          'Não consegui abrir o WhatsApp',
-          'Confira se o WhatsApp está instalado neste aparelho.',
-        );
-        return;
-      }
-
-      Alert.alert('Mensagem aberta', 'Você enviou a mensagem no WhatsApp?', [
-        { text: 'Ainda não', style: 'cancel' },
-        {
-          text: 'Sim, enviei',
-          onPress: () => {
-            void registerTouch(db, lead, 'm1', text)
-              .then(load)
-              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
-          },
-        },
-      ]);
-    },
-    [db, load],
   );
 
   const sent = dashboard?.sentToday ?? 0;
@@ -180,9 +152,9 @@ export default function TodayScreen() {
               <LeadCard
                 key={lead.id}
                 lead={lead}
-                actionLabel="Abrir M1"
-                actionHint="Abre o WhatsApp com a mensagem pronta. O envio é sempre manual."
-                onAction={() => void sendM1(lead)}
+                actionLabel="Preparar M1"
+                actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
+                onAction={() => setComposing(lead)}
                 onOpen={() => openLead(lead)}
               />
             ))
@@ -195,6 +167,18 @@ export default function TodayScreen() {
           />
         </View>
       </ScrollView>
+
+      {composing ? (
+        <MessageComposer
+          lead={composing}
+          type="m1"
+          onClose={() => setComposing(null)}
+          onSent={async (text) => {
+            await registerTouch(db, composing, 'm1', text);
+            await load();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

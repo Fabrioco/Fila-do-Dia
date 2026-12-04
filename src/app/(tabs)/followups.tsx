@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { LeadCard } from '@/components/lead-card';
+import { MessageComposer } from '@/components/message-composer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
@@ -10,9 +11,7 @@ import { listFollowUps, registerTouch } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { formatDue } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
-import { buildMessage } from '@/lib/messages';
-import { openWhatsApp } from '@/lib/whatsapp';
-import { TOUCH_LABEL, type Lead, type TouchType } from '@/types';
+import type { Lead, TouchType } from '@/types';
 
 function nextTouch(lead: Lead): TouchType {
   return lead.status === 'm1_enviada' ? 'fu1' : 'fu2';
@@ -24,6 +23,7 @@ export default function FollowUpsScreen() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [composing, setComposing] = useState<{ lead: Lead; type: TouchType } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -57,35 +57,9 @@ export default function FollowUpsScreen() {
     [router],
   );
 
-  const send = useCallback(
-    async (lead: Lead) => {
-      const type = nextTouch(lead);
-      const text = buildMessage(lead, type);
-
-      try {
-        await openWhatsApp(lead.telefone, text);
-      } catch {
-        Alert.alert(
-          'Não consegui abrir o WhatsApp',
-          'Confira se o WhatsApp está instalado neste aparelho.',
-        );
-        return;
-      }
-
-      Alert.alert(`${TOUCH_LABEL[type]} aberta`, 'Você enviou a mensagem no WhatsApp?', [
-        { text: 'Ainda não', style: 'cancel' },
-        {
-          text: 'Sim, enviei',
-          onPress: () => {
-            void registerTouch(db, lead, type, text)
-              .then(load)
-              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
-          },
-        },
-      ]);
-    },
-    [db, load],
-  );
+  const send = useCallback((lead: Lead) => {
+    setComposing({ lead, type: nextTouch(lead) });
+  }, []);
 
   return (
     <Screen>
@@ -128,8 +102,8 @@ export default function FollowUpsScreen() {
                 <LeadCard
                   key={lead.id}
                   lead={lead}
-                  actionLabel={type === 'fu1' ? 'Abrir FU1' : 'Abrir FU2'}
-                  actionHint="Abre o WhatsApp com o follow-up pronto. O envio é sempre manual."
+                  actionLabel={type === 'fu1' ? 'Preparar FU1' : 'Preparar FU2'}
+                  actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
                   hint={overdue}
                   onAction={() => void send(lead)}
                   onOpen={() => openLead(lead)}
@@ -139,6 +113,18 @@ export default function FollowUpsScreen() {
           )}
         </View>
       </ScrollView>
+
+      {composing ? (
+        <MessageComposer
+          lead={composing.lead}
+          type={composing.type}
+          onClose={() => setComposing(null)}
+          onSent={async (text) => {
+            await registerTouch(db, composing.lead, composing.type, text);
+            await load();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
