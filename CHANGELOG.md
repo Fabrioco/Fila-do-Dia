@@ -3,6 +3,21 @@
 Todas as mudanças relevantes do Fila do Dia. O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] — 2026-12-04
+
+### Adicionado
+
+- Tela **Importar leads** com CSV colado ou escolhido do aparelho, prévia antes de salvar e
+  detecção de duplicados por telefone e `place_id`.
+- Cabeçalhos aceitos em português e inglês (por exemplo `nome`/`name`, `telefone`/`phone`,
+  `cidade`/`city`), com separador `,`, `;` ou tabulação detectado automaticamente.
+- Validação de telefone com DDD e 9º dígito, normalizando para o formato do WhatsApp (`55...`).
+- Cidades dos filtros passam a vir dos leads cadastrados, sem lista fixa.
+- Edição manual de nome, cidade, bairro, telefone e Instagram no detalhe do lead, com proteção
+  contra telefone duplicado.
+- Atalhos para importar em **Leads** e em **Ajustes → Dados**.
+- Versão atualizada para `1.1.0` em `package.json` e `app.json`.
+
 ## [1.0.1] — 2026-12-04
 
 ### Estabilização

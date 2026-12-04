@@ -35,10 +35,22 @@ Abra no **Expo Go** (Android) lendo o QR code. Não é necessário Android SDK l
 
 Sem essas variáveis o app funciona 100% offline no SQLite.
 
+### Importar leads
+
+Em **Leads → Importar CSV** ou **Ajustes → Dados → Importar leads (CSV)**. É possível colar o
+conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
+
+- Cabeçalho obrigatório: `nome` e `telefone`.
+- Opcionais: `cidade`, `bairro`, `email`, `instagram`, `site`, `endereco`, `maps_url`, `nota`,
+  `avaliacoes`, `origem` e `place_id`.
+- Separadores `,`, `;` e tabulação são detectados automaticamente.
+- Telefones são validados (DDD + 9º dígito) e normalizados para `55...`.
+- Duplicados por telefone ou `place_id` aparecem na prévia e não são importados.
+
 ## Estrutura
 
 ```
-src/app/          rotas (Hoje, Follow-ups, Leads, Ajustes, detalhe do lead)
+src/app/          rotas (Hoje, Follow-ups, Leads, Ajustes, importação e detalhe do lead)
 src/components/   UI reutilizável
 src/data/         seed dos 15 leads da Fase 0
 src/db/           schema, seed, repositórios e provider SQLite

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, useColorScheme, View } from 'react-native';
 
 import { StatusBadge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
-import { listLeads } from '@/db/leads';
+import { listCities, listLeads } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { errorMessage } from '@/lib/errors';
 import { formatPhone } from '@/lib/phone';
@@ -21,8 +22,6 @@ const FILTERS: { key: LeadFilter; label: string }[] = [
   { key: 'nao_contatar', label: 'Não contatar' },
 ];
 
-const CITIES = ['Sumaré', 'Hortolândia', 'Campinas'];
-
 export default function LeadsScreen() {
   const db = useDatabase();
   const router = useRouter();
@@ -32,11 +31,18 @@ export default function LeadsScreen() {
   const [city, setCity] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setLeads(await listLeads(db, { filter, cidade: city, q: query }));
+      const [found, cityNames] = await Promise.all([
+        listLeads(db, { filter, cidade: city, q: query }),
+        listCities(db),
+      ]);
+      setLeads(found);
+      setCities(cityNames);
+      setCity((current) => (current && !cityNames.includes(current) ? null : current));
       setError(null);
     } catch (cause) {
       setLeads([]);
@@ -81,6 +87,14 @@ export default function LeadsScreen() {
             <Text className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {leads.length} lead(s) neste filtro. Toque para abrir o detalhe.
             </Text>
+            <Button
+              label="Importar CSV"
+              variant="secondary"
+              className="mt-3 self-start"
+              icon={<Ionicons name="add" size={16} color={icon} />}
+              accessibilityHint="Abre a tela para colar ou escolher uma planilha CSV"
+              onPress={() => router.push('/import')}
+            />
           </View>
 
           <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-900">
@@ -165,7 +179,7 @@ export default function LeadsScreen() {
                 Todas as cidades
               </Text>
             </Pressable>
-            {CITIES.map((name) => {
+            {cities.map((name) => {
               const selected = city === name;
               return (
                 <Pressable

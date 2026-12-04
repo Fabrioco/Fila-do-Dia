@@ -1,7 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { addDaysKey, nowIso, todayKey } from '@/lib/date';
+import { normalizeInstagram } from '@/lib/fields';
 import { newId } from '@/lib/id';
+import { normalizePhone } from '@/lib/phone';
 import {
   STATUS_LABEL,
   type Interaction,
@@ -95,6 +97,59 @@ export async function listLeads(
        END,
        (nota IS NULL), nota DESC, nome ASC`,
     params,
+  );
+}
+
+export async function listCities(db: SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ cidade: string }>(
+    `SELECT DISTINCT cidade FROM leads
+     WHERE deleted = 0 AND TRIM(cidade) <> ''
+     ORDER BY cidade COLLATE NOCASE`,
+  );
+  return rows.map((row) => row.cidade);
+}
+
+export type LeadEditInput = {
+  nome: string;
+  cidade: string;
+  bairro: string;
+  telefone: string;
+  instagram: string | null;
+};
+
+export async function updateLead(
+  db: SQLiteDatabase,
+  leadId: string,
+  input: LeadEditInput,
+): Promise<void> {
+  const nome = input.nome.trim();
+  if (!nome) throw new Error('Informe o nome do lead.');
+
+  const phone = normalizePhone(input.telefone);
+  if (!phone.ok) throw new Error(phone.reason);
+
+  const duplicate = await db.getFirstAsync<{ nome: string }>(
+    'SELECT nome FROM leads WHERE deleted = 0 AND telefone = ? AND id <> ? LIMIT 1',
+    [phone.normalized, leadId],
+  );
+  if (duplicate) {
+    throw new Error(`Já existe um lead com este telefone: ${duplicate.nome}.`);
+  }
+
+  const now = nowIso();
+  await db.runAsync(
+    `UPDATE leads
+     SET nome = ?, cidade = ?, bairro = ?, telefone = ?, instagram = ?, updated_at = ?, dirty = 1
+     WHERE id = ? AND deleted = 0`,
+    [
+      nome,
+      input.cidade.trim(),
+      input.bairro.trim(),
+      phone.normalized,
+      normalizeInstagram(input.instagram),
+      now,
+      leadId,
+    ],
   );
 }
 

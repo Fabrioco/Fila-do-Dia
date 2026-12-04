@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, useColorScheme, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import type { Dashboard } from '@/types';
 
 export default function SettingsScreen() {
   const db = useDatabase();
+  const router = useRouter();
   const dark = useColorScheme() === 'dark';
 
   const [goal, setGoal] = useState(20);
@@ -313,9 +314,15 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Button
-              label="Restaurar leads da Fase 0"
+              label="Importar leads (CSV)"
               variant="secondary"
               className="mt-3"
+              onPress={() => router.push('/import')}
+            />
+            <Button
+              label="Restaurar leads da Fase 0"
+              variant="secondary"
+              className="mt-2"
               onPress={handleReseed}
             />
           </Card>

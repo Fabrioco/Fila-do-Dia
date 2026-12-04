@@ -22,6 +22,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="lead/[id]" />
+          <Stack.Screen name="import" />
         </Stack>
       </DatabaseProvider>
     </SafeAreaProvider>

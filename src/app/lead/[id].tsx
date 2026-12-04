@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   Text,
@@ -13,6 +14,7 @@ import {
   View,
 } from 'react-native';
 
+import { LeadEditForm } from '@/components/lead-edit-form';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -64,6 +66,7 @@ export default function LeadDetailScreen() {
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -250,6 +253,15 @@ export default function LeadDetailScreen() {
         >
           Detalhe do lead
         </Text>
+        <Pressable
+          onPress={() => setEditing(true)}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Editar dados do lead"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-slate-900"
+        >
+          <Ionicons name="pencil" size={18} color={icon} />
+        </Pressable>
         <StatusBadge status={lead.status} />
       </View>
 
@@ -444,6 +456,41 @@ export default function LeadDetailScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {editing ? (
+        <Modal visible animationType="slide" onRequestClose={() => setEditing(false)}>
+          <Screen edges={['top', 'left', 'right', 'bottom']}>
+            <View className="flex-row items-center gap-3 px-4 pb-2 pt-2">
+              <Pressable
+                onPress={() => setEditing(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar edição"
+                className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-slate-900"
+              >
+                <Ionicons name="close" size={20} color={icon} />
+              </Pressable>
+              <Text className="flex-1 text-lg font-bold text-slate-900 dark:text-slate-50">
+                Editar lead
+              </Text>
+            </View>
+
+            <ScrollView
+              contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <LeadEditForm
+                lead={lead}
+                onCancel={() => setEditing(false)}
+                onSaved={() => {
+                  setEditing(false);
+                  void load();
+                }}
+              />
+            </ScrollView>
+          </Screen>
+        </Modal>
+      ) : null}
     </Screen>
   );
 }

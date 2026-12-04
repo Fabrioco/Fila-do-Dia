@@ -220,12 +220,15 @@ O app só vê o lead depois de **Ajustes → Sincronizar agora**.
 > Os dois itens abertos acima só podem ser fechados com dados do uso real; o restante da
 > estabilização está implementado em `CHANGELOG.md`.
 
-### v1.1 — Entrada de leads sem planilha
+### v1.1 — Entrada de leads sem planilha (entregue)
 
-- Importar CSV colado/arquivo com prévia e detecção de duplicados por telefone/`place_id`.
-- Cidades dinâmicas (hoje fixas em Sumaré, Hortolândia e Campinas).
-- Validação de telefone (DDD, 9º dígito) e normalização para `55...`.
-- Edição manual de lead (nome, bairro, telefone, Instagram).
+- [x] Importar CSV colado ou arquivo, com prévia e detecção de duplicados por telefone/`place_id`.
+- [x] Cidades dinâmicas nos filtros, calculadas a partir dos leads cadastrados.
+- [x] Validação de telefone (DDD, 9º dígito) e normalização para `55...`.
+- [x] Edição manual de lead (nome, cidade, bairro, telefone e Instagram), com bloqueio de
+      telefone duplicado.
+- [x] Cabeçalhos em português ou inglês e separadores `,`, `;` ou tabulação.
+- [ ] Teste de campo com uma planilha real de leads (depende de uso no aparelho).
 
 ### v1.2 — Rotina e lembretes
 
