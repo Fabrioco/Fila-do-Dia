@@ -8,12 +8,13 @@ import type { Lead } from '@/types';
 type LeadCardProps = {
   lead: Lead;
   actionLabel: string;
+  actionHint?: string;
   onAction: () => void;
   onOpen: () => void;
   hint?: string;
 };
 
-export function LeadCard({ lead, actionLabel, onAction, onOpen, hint }: LeadCardProps) {
+export function LeadCard({ lead, actionLabel, actionHint, onAction, onOpen, hint }: LeadCardProps) {
   return (
     <View className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
       <View className="flex-row items-start justify-between gap-3">
@@ -46,8 +47,18 @@ export function LeadCard({ lead, actionLabel, onAction, onOpen, hint }: LeadCard
       </View>
 
       <View className="mt-3 flex-row gap-2">
-        <Button label={actionLabel} onPress={onAction} className="flex-1" />
-        <Button label="Detalhes" variant="secondary" onPress={onOpen} />
+        <Button
+          label={actionLabel}
+          accessibilityHint={actionHint}
+          onPress={onAction}
+          className="flex-1"
+        />
+        <Button
+          label="Detalhes"
+          accessibilityHint={`Abre o histórico e os dados de ${lead.nome}`}
+          variant="secondary"
+          onPress={onOpen}
+        />
       </View>
     </View>
   );

@@ -4,10 +4,12 @@ import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { LeadCard } from '@/components/lead-card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
 import { listFollowUps, registerTouch } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { formatDue } from '@/lib/date';
+import { errorMessage } from '@/lib/errors';
 import { buildMessage } from '@/lib/messages';
 import { openWhatsApp } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Lead, type TouchType } from '@/types';
@@ -20,10 +22,17 @@ export default function FollowUpsScreen() {
   const db = useDatabase();
   const router = useRouter();
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    setLeads(await listFollowUps(db));
+    try {
+      setLeads(await listFollowUps(db));
+      setError(null);
+    } catch (cause) {
+      setLeads([]);
+      setError(errorMessage(cause, 'Não foi possível carregar os follow-ups. Tente novamente.'));
+    }
   }, [db]);
 
   useFocusEffect(
@@ -70,12 +79,7 @@ export default function FollowUpsScreen() {
           onPress: () => {
             void registerTouch(db, lead, type, text)
               .then(load)
-              .catch((error: unknown) =>
-                Alert.alert(
-                  'Erro ao salvar',
-                  error instanceof Error ? error.message : String(error),
-                ),
-              );
+              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
           },
         },
       ]);
@@ -104,7 +108,13 @@ export default function FollowUpsScreen() {
             </Text>
           </View>
 
-          {leads.length === 0 ? (
+          {error ? (
+            <ErrorState
+              title="Não foi possível carregar os follow-ups"
+              description={error}
+              onRetry={() => void load()}
+            />
+          ) : leads.length === 0 ? (
             <EmptyState
               icon="cafe-outline"
               title="Nenhum follow-up vencido"
@@ -119,6 +129,7 @@ export default function FollowUpsScreen() {
                   key={lead.id}
                   lead={lead}
                   actionLabel={type === 'fu1' ? 'Abrir FU1' : 'Abrir FU2'}
+                  actionHint="Abre o WhatsApp com o follow-up pronto. O envio é sempre manual."
                   hint={overdue}
                   onAction={() => void send(lead)}
                   onOpen={() => openLead(lead)}

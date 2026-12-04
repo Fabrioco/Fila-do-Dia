@@ -12,6 +12,8 @@ type ButtonProps = {
   className?: string;
   textClassName?: string;
   icon?: ReactNode;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 };
 
 const container: Record<Variant, string> = {
@@ -47,6 +49,8 @@ export function Button({
   className = '',
   textClassName = '',
   icon,
+  accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
 
@@ -54,7 +58,12 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 ${container[variant]} ${
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? text}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      hitSlop={4}
+      className={`min-h-[44px] flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 ${container[variant]} ${
         isDisabled ? 'opacity-50' : ''
       } ${className}`}
       style={({ pressed }) => (pressed && !isDisabled ? { opacity: 0.82 } : undefined)}

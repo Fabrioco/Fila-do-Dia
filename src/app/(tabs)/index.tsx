@@ -6,12 +6,14 @@ import { LeadCard } from '@/components/lead-card';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
 import { Stat } from '@/components/ui/stat';
 import { listQueue, registerTouch } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { getDashboard } from '@/db/settings';
 import { formatLongDate } from '@/lib/date';
+import { errorMessage } from '@/lib/errors';
 import { buildMessage } from '@/lib/messages';
 import { openWhatsApp } from '@/lib/whatsapp';
 import type { Dashboard, Lead } from '@/types';
@@ -21,14 +23,21 @@ export default function TodayScreen() {
   const router = useRouter();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [queue, setQueue] = useState<Lead[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    const data = await getDashboard(db);
-    const remaining = Math.max(data.dailyGoal - data.sentToday, 0);
-    const next = await listQueue(db, remaining);
-    setDashboard(data);
-    setQueue(next);
+    try {
+      const data = await getDashboard(db);
+      const remaining = Math.max(data.dailyGoal - data.sentToday, 0);
+      const next = await listQueue(db, remaining);
+      setDashboard(data);
+      setQueue(next);
+      setError(null);
+    } catch (cause) {
+      setQueue([]);
+      setError(errorMessage(cause, 'Não foi possível carregar a fila de hoje. Tente novamente.'));
+    }
   }, [db]);
 
   useFocusEffect(
@@ -73,12 +82,7 @@ export default function TodayScreen() {
           onPress: () => {
             void registerTouch(db, lead, 'm1', text)
               .then(load)
-              .catch((error: unknown) =>
-                Alert.alert(
-                  'Erro ao salvar',
-                  error instanceof Error ? error.message : String(error),
-                ),
-              );
+              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
           },
         },
       ]);
@@ -155,7 +159,13 @@ export default function TodayScreen() {
             </Text>
           </View>
 
-          {queue.length === 0 ? (
+          {error ? (
+            <ErrorState
+              title="Não foi possível carregar a fila"
+              description={error}
+              onRetry={() => void load()}
+            />
+          ) : queue.length === 0 ? (
             <EmptyState
               icon={sent >= goal ? 'trophy-outline' : 'checkmark-done-outline'}
               title={sent >= goal ? 'Meta batida!' : 'Nada na fila agora'}
@@ -171,6 +181,7 @@ export default function TodayScreen() {
                 key={lead.id}
                 lead={lead}
                 actionLabel="Abrir M1"
+                actionHint="Abre o WhatsApp com a mensagem pronta. O envio é sempre manual."
                 onAction={() => void sendM1(lead)}
                 onOpen={() => openLead(lead)}
               />

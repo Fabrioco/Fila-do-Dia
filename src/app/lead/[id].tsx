@@ -17,10 +17,12 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
 import { getLead, listInteractions, registerTouch, saveNotes, setLeadStatus } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { formatDateTime, formatDue } from '@/lib/date';
+import { errorMessage } from '@/lib/errors';
 import { buildMessage } from '@/lib/messages';
 import { formatPhone } from '@/lib/phone';
 import { openWhatsApp, openWhatsAppChat } from '@/lib/whatsapp';
@@ -63,19 +65,26 @@ export default function LeadDetailScreen() {
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) {
       setLoaded(true);
       return;
     }
-    const found = await getLead(db, id);
-    setLead(found);
-    if (found) {
-      setNotes(found.observacoes ?? '');
-      setInteractions(await listInteractions(db, found.id));
+    try {
+      const found = await getLead(db, id);
+      setLead(found);
+      if (found) {
+        setNotes(found.observacoes ?? '');
+        setInteractions(await listInteractions(db, found.id));
+      }
+      setLoadError(null);
+    } catch (cause) {
+      setLoadError(errorMessage(cause, 'Não foi possível carregar este lead.'));
+    } finally {
+      setLoaded(true);
     }
-    setLoaded(true);
   }, [db, id]);
 
   useFocusEffect(
@@ -117,12 +126,7 @@ export default function LeadDetailScreen() {
           onPress: () => {
             void registerTouch(db, lead, type, text)
               .then(load)
-              .catch((error: unknown) =>
-                Alert.alert(
-                  'Erro ao salvar',
-                  error instanceof Error ? error.message : String(error),
-                ),
-              );
+              .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
           },
         },
       ]);
@@ -136,9 +140,7 @@ export default function LeadDetailScreen() {
       const apply = () => {
         void setLeadStatus(db, lead.id, action.status)
           .then(load)
-          .catch((error: unknown) =>
-            Alert.alert('Erro ao salvar', error instanceof Error ? error.message : String(error)),
-          );
+          .catch((cause: unknown) => Alert.alert('Erro ao salvar', errorMessage(cause)));
       };
 
       if (action.confirm) {
@@ -159,8 +161,8 @@ export default function LeadDetailScreen() {
     try {
       await saveNotes(db, lead.id, notes);
       await load();
-    } catch (error) {
-      Alert.alert('Erro ao salvar', error instanceof Error ? error.message : String(error));
+    } catch (cause) {
+      Alert.alert('Erro ao salvar', errorMessage(cause));
     } finally {
       setSavingNotes(false);
     }
@@ -192,10 +194,23 @@ export default function LeadDetailScreen() {
     return (
       <Screen>
         <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-center text-base font-bold text-slate-900 dark:text-slate-50">
-            Lead não encontrado
-          </Text>
-          <Button label="Voltar" variant="secondary" className="mt-4" onPress={goBack} />
+          {loadError ? (
+            <ErrorState
+              title="Não foi possível abrir o lead"
+              description={loadError}
+              onRetry={() => void load()}
+            />
+          ) : (
+            <>
+              <Text className="text-center text-base font-bold text-slate-900 dark:text-slate-50">
+                Lead não encontrado
+              </Text>
+              <Text className="mt-1 text-center text-sm text-slate-500 dark:text-slate-400">
+                Ele pode ter sido removido na última sincronização.
+              </Text>
+              <Button label="Voltar" variant="secondary" className="mt-4" onPress={goBack} />
+            </>
+          )}
         </View>
       </Screen>
     );
@@ -223,6 +238,8 @@ export default function LeadDetailScreen() {
         <Pressable
           onPress={goBack}
           hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
           className="h-10 w-10 items-center justify-center rounded-full bg-white dark:bg-slate-900"
         >
           <Ionicons name="arrow-back" size={20} color={icon} />
@@ -272,6 +289,8 @@ export default function LeadDetailScreen() {
             <View className="mt-3 flex-row flex-wrap gap-2">
               <Pressable
                 onPress={() => void openLink(lead.maps_url, 'Google Maps')}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir Google Maps de ${lead.nome}`}
                 className="flex-row items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 dark:border-slate-700"
               >
                 <Ionicons name="map-outline" size={14} color={icon} />
@@ -281,6 +300,8 @@ export default function LeadDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() => void openLink(lead.instagram, 'Instagram')}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir Instagram de ${lead.nome}`}
                 className="flex-row items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 dark:border-slate-700"
               >
                 <Ionicons name="logo-instagram" size={14} color={icon} />
@@ -290,6 +311,8 @@ export default function LeadDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() => void openLink(lead.site, 'Site')}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir site de ${lead.nome}`}
                 className="flex-row items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 dark:border-slate-700"
               >
                 <Ionicons name="globe-outline" size={14} color={icon} />
@@ -364,6 +387,7 @@ export default function LeadDetailScreen() {
               onChangeText={setNotes}
               placeholder="Ex.: pediu para chamar depois das 18h"
               placeholderTextColor={muted}
+              accessibilityLabel="Observações do lead"
               multiline
               numberOfLines={4}
               textAlignVertical="top"

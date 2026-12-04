@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { getDatabase } from '@/db/client';
 
 type DatabaseContextValue = {
@@ -62,12 +63,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
           Não foi possível abrir o banco local
         </Text>
         <Text className="text-center text-sm text-slate-500 dark:text-slate-400">{error}</Text>
-        <Text
-          className="mt-2 text-base font-semibold text-brand-600 dark:text-brand-400"
-          onPress={retry}
-        >
-          Tentar de novo
-        </Text>
+        <Button label="Tentar de novo" className="mt-2" onPress={retry} />
       </View>
     );
   }

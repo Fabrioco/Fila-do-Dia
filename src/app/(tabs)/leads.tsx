@@ -5,9 +5,11 @@ import { Pressable, ScrollView, Text, TextInput, useColorScheme, View } from 're
 
 import { StatusBadge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
 import { listLeads } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
+import { errorMessage } from '@/lib/errors';
 import { formatPhone } from '@/lib/phone';
 import type { Lead, LeadFilter } from '@/types';
 
@@ -30,9 +32,16 @@ export default function LeadsScreen() {
   const [city, setCity] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLeads(await listLeads(db, { filter, cidade: city, q: query }));
+    try {
+      setLeads(await listLeads(db, { filter, cidade: city, q: query }));
+      setError(null);
+    } catch (cause) {
+      setLeads([]);
+      setError(errorMessage(cause, 'Não foi possível carregar os leads. Tente novamente.'));
+    }
   }, [db, filter, city, query]);
 
   useEffect(() => {
@@ -81,11 +90,18 @@ export default function LeadsScreen() {
               onChangeText={setQuery}
               placeholder="Buscar por nome, bairro ou telefone"
               placeholderTextColor={muted}
+              accessibilityLabel="Buscar leads"
               className="flex-1 py-3 text-sm text-slate-900 dark:text-slate-50"
               autoCorrect={false}
+              returnKeyType="search"
             />
             {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Pressable
+                onPress={() => setQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Limpar busca"
+              >
                 <Ionicons name="close-circle" size={18} color={muted} />
               </Pressable>
             ) : null}
@@ -102,6 +118,9 @@ export default function LeadsScreen() {
                 <Pressable
                   key={item.key}
                   onPress={() => setFilter(item.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Filtrar por ${item.label}`}
+                  accessibilityState={{ selected }}
                   className={`rounded-full px-3.5 py-2 ${
                     selected
                       ? 'bg-brand-600'
@@ -127,6 +146,9 @@ export default function LeadsScreen() {
           >
             <Pressable
               onPress={() => setCity(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Mostrar todas as cidades"
+              accessibilityState={{ selected: city === null }}
               className={`rounded-full px-3.5 py-2 ${
                 city === null
                   ? 'bg-slate-900 dark:bg-slate-100'
@@ -149,6 +171,9 @@ export default function LeadsScreen() {
                 <Pressable
                   key={name}
                   onPress={() => setCity(selected ? null : name)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Filtrar por ${name}`}
+                  accessibilityState={{ selected }}
                   className={`rounded-full px-3.5 py-2 ${
                     selected
                       ? 'bg-slate-900 dark:bg-slate-100'
@@ -169,7 +194,13 @@ export default function LeadsScreen() {
             })}
           </ScrollView>
 
-          {leads.length === 0 ? (
+          {error ? (
+            <ErrorState
+              title="Não foi possível carregar os leads"
+              description={error}
+              onRetry={() => void load()}
+            />
+          ) : leads.length === 0 ? (
             <EmptyState
               icon="file-tray-outline"
               title="Nenhum lead encontrado"
@@ -180,6 +211,9 @@ export default function LeadsScreen() {
               <Pressable
                 key={lead.id}
                 onPress={() => openLead(lead)}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir ${lead.nome}`}
+                accessibilityHint="Mostra contato, histórico e status do lead"
                 className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
                 style={({ pressed }) => (pressed ? { opacity: 0.85 } : undefined)}
               >

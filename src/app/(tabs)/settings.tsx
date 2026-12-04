@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, useColorScheme, View } from 'react-native';
@@ -9,6 +10,7 @@ import { useDatabase } from '@/db/provider';
 import { insertSeedLeads } from '@/db/seed';
 import { getDailyGoal, getDashboard, setDailyGoal } from '@/db/settings';
 import { formatDateTime } from '@/lib/date';
+import { errorMessage } from '@/lib/errors';
 import { getLastSyncAt, syncNow } from '@/lib/sync';
 import { getSupabase, isSupabaseConfigured, signIn, signOut } from '@/lib/supabase';
 import type { Dashboard } from '@/types';
@@ -25,22 +27,31 @@ export default function SettingsScreen() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; tone: 'success' | 'error' } | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
-    const [currentGoal, data, last] = await Promise.all([
-      getDailyGoal(db),
-      getDashboard(db),
-      getLastSyncAt(db),
-    ]);
-    setGoal(currentGoal);
-    setDashboard(data);
-    setLastSync(last);
+    try {
+      const [currentGoal, data, last] = await Promise.all([
+        getDailyGoal(db),
+        getDashboard(db),
+        getLastSyncAt(db),
+      ]);
+      setGoal(currentGoal);
+      setDashboard(data);
+      setLastSync(last);
 
-    const supabase = getSupabase();
-    if (supabase) {
-      const { data: sessionData } = await supabase.auth.getSession();
-      setUserEmail(sessionData.session?.user.email ?? null);
+      const supabase = getSupabase();
+      if (supabase) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        setUserEmail(sessionData.session?.user.email ?? null);
+      }
+    } catch (cause) {
+      setFeedback({
+        text: errorMessage(cause, 'Não foi possível carregar os ajustes.'),
+        tone: 'error',
+      });
     }
   }, [db]);
 
@@ -60,6 +71,11 @@ export default function SettingsScreen() {
   );
 
   const handleSignIn = useCallback(async () => {
+    if (!email.trim() || !password) {
+      setFeedback({ text: 'Informe e-mail e senha para entrar.', tone: 'error' });
+      return;
+    }
+
     setBusy(true);
     setFeedback(null);
     try {
@@ -70,9 +86,9 @@ export default function SettingsScreen() {
         setUserEmail(data.session?.user.email ?? null);
       }
       setPassword('');
-      setFeedback('Conectado. Agora você pode sincronizar.');
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : String(error));
+      setFeedback({ text: 'Conectado. Agora você pode sincronizar.', tone: 'success' });
+    } catch (cause) {
+      setFeedback({ text: errorMessage(cause, 'Não foi possível entrar.'), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -84,9 +100,9 @@ export default function SettingsScreen() {
     try {
       await signOut();
       setUserEmail(null);
-      setFeedback('Sessão encerrada.');
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : String(error));
+      setFeedback({ text: 'Sessão encerrada.', tone: 'success' });
+    } catch (cause) {
+      setFeedback({ text: errorMessage(cause, 'Não foi possível sair.'), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -98,10 +114,13 @@ export default function SettingsScreen() {
     try {
       const result = await syncNow(db);
       setLastSync(result.at);
-      setFeedback(`Sincronizado: ${result.pushed} enviado(s), ${result.pulled} recebido(s).`);
+      setFeedback({
+        text: `Sincronizado: ${result.pushed} enviado(s), ${result.pulled} recebido(s).`,
+        tone: 'success',
+      });
       await load();
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : String(error));
+    } catch (cause) {
+      setFeedback({ text: errorMessage(cause, 'Não foi possível sincronizar.'), tone: 'error' });
     } finally {
       setSyncing(false);
     }
@@ -117,13 +136,22 @@ export default function SettingsScreen() {
           text: 'Restaurar',
           onPress: () => {
             void (async () => {
-              const inserted = await insertSeedLeads(db);
-              await load();
-              setFeedback(
-                inserted > 0
-                  ? `${inserted} lead(s) restaurados.`
-                  : 'Todos os leads da Fase 0 já estão no app.',
-              );
+              try {
+                const inserted = await insertSeedLeads(db);
+                await load();
+                setFeedback({
+                  text:
+                    inserted > 0
+                      ? `${inserted} lead(s) restaurados.`
+                      : 'Todos os leads da Fase 0 já estão no app.',
+                  tone: 'success',
+                });
+              } catch (cause) {
+                setFeedback({
+                  text: errorMessage(cause, 'Não foi possível restaurar os leads.'),
+                  tone: 'error',
+                });
+              }
             })();
           },
         },
@@ -156,16 +184,33 @@ export default function SettingsScreen() {
             <View className="mt-3 flex-row items-center gap-3">
               <Pressable
                 onPress={() => void changeGoal(-5)}
-                className="h-11 w-11 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800"
+                disabled={goal <= 5}
+                accessibilityRole="button"
+                accessibilityLabel="Diminuir meta diária"
+                accessibilityState={{ disabled: goal <= 5 }}
+                hitSlop={6}
+                className={`h-11 w-11 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 ${
+                  goal <= 5 ? 'opacity-40' : ''
+                }`}
               >
                 <Text className="text-xl font-black text-slate-700 dark:text-slate-200">−</Text>
               </Pressable>
-              <Text className="min-w-[56px] text-center text-2xl font-black text-slate-900 dark:text-slate-50">
+              <Text
+                accessibilityLabel={`Meta de ${goal} contatos por dia`}
+                className="min-w-[56px] text-center text-2xl font-black text-slate-900 dark:text-slate-50"
+              >
                 {goal}
               </Text>
               <Pressable
                 onPress={() => void changeGoal(5)}
-                className="h-11 w-11 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800"
+                disabled={goal >= 40}
+                accessibilityRole="button"
+                accessibilityLabel="Aumentar meta diária"
+                accessibilityState={{ disabled: goal >= 40 }}
+                hitSlop={6}
+                className={`h-11 w-11 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 ${
+                  goal >= 40 ? 'opacity-40' : ''
+                }`}
               >
                 <Text className="text-xl font-black text-slate-700 dark:text-slate-200">+</Text>
               </Pressable>
@@ -216,8 +261,12 @@ export default function SettingsScreen() {
                   onChangeText={setEmail}
                   placeholder="E-mail"
                   placeholderTextColor={muted}
+                  accessibilityLabel="E-mail da conta Order Flow"
                   autoCapitalize="none"
                   keyboardType="email-address"
+                  inputMode="email"
+                  autoComplete="email"
+                  textContentType="emailAddress"
                   className={inputClass}
                 />
                 <TextInput
@@ -225,7 +274,10 @@ export default function SettingsScreen() {
                   onChangeText={setPassword}
                   placeholder="Senha"
                   placeholderTextColor={muted}
+                  accessibilityLabel="Senha da conta Order Flow"
                   secureTextEntry
+                  autoComplete="current-password"
+                  textContentType="password"
                   className={inputClass}
                 />
                 <Button label="Entrar" loading={busy} onPress={() => void handleSignIn()} />
@@ -233,8 +285,15 @@ export default function SettingsScreen() {
             )}
 
             {feedback ? (
-              <Text className="mt-3 text-xs font-medium text-brand-700 dark:text-brand-300">
-                {feedback}
+              <Text
+                accessibilityRole="alert"
+                className={`mt-3 text-xs font-medium ${
+                  feedback.tone === 'error'
+                    ? 'text-rose-700 dark:text-rose-300'
+                    : 'text-brand-700 dark:text-brand-300'
+                }`}
+              >
+                {feedback.text}
               </Text>
             ) : null}
           </Card>
@@ -263,10 +322,10 @@ export default function SettingsScreen() {
           <Card>
             <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">Sobre</Text>
             <Text className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              Fila do Dia 1.0.0 — app interno de prospecção do Order Flow. O envio é sempre manual:
-              o app apenas abre o WhatsApp com a mensagem pronta. A IA, quando existir, só poderá
-              usar os fatos do kit: R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem
-              taxa por pedido.
+              Fila do Dia {Constants.expoConfig?.version ?? '1.0.1'} — app interno de prospecção do
+              Order Flow. O envio é sempre manual: o app apenas abre o WhatsApp com a mensagem
+              pronta. A IA, quando existir, só poderá usar os fatos do kit: R$ 29,90/mês, 14 dias
+              grátis sem cartão, sem fidelidade e sem taxa por pedido.
             </Text>
             <Text className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
               Próximas versões estão planejadas em docs/PLANEJAMENTO.md.
