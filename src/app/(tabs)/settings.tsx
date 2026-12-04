@@ -33,11 +33,7 @@ import {
 import { stepClock } from '@/lib/clock';
 import { formatDateTime } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
-import {
-  cancelRoutineReminders,
-  ensureNotificationPermission,
-  syncRoutineReminders,
-} from '@/lib/notifications';
+import { ensureNotificationPermission, syncRoutineReminders } from '@/lib/notifications';
 import { getLastSyncAt, syncNow } from '@/lib/sync';
 import { getSupabase, isSupabaseConfigured, signIn, signOut } from '@/lib/supabase';
 import type { Dashboard } from '@/types';
@@ -208,8 +204,12 @@ export default function SettingsScreen() {
               : { text: 'Lembrete diário ativado.', tone: 'success' },
           );
         } else {
-          await cancelRoutineReminders();
-          setRoutineFeedback({ text: 'Lembretes desativados.', tone: 'success' });
+          const result = await syncRoutineReminders(db);
+          setRoutineFeedback(
+            result.error
+              ? { text: result.error, tone: 'error' }
+              : { text: 'Lembretes desativados.', tone: 'success' },
+          );
         }
       } catch (cause) {
         setRoutine((previous) => ({ ...previous, enabled: !enabled }));
