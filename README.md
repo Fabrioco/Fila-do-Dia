@@ -11,6 +11,7 @@ mensagem pronta, follow-ups com data marcada e lista **Não contatar**.
 - Expo SDK 58 + Expo Router + TypeScript
 - NativeWind 4 (Tailwind CSS 3)
 - `expo-sqlite` — fonte da verdade offline
+- `expo-notifications` — lembretes locais da rotina
 - Supabase — autenticação e sincronização (opcional na v1)
 - `date-fns` — cadência e datas
 
@@ -71,6 +72,22 @@ Também há a opção **Abrir Meta AI**:
 
 Esse contato da Meta AI não é uma API oficial e pode variar por país. Se não abrir, use as
 variações locais. Nenhum dado é enviado para fora do WhatsApp além do prompt que você mesmo envia.
+
+### Rotina e lembretes
+
+Em **Ajustes → Lembrete diário**, ative as notificações locais e escolha o horário. O app agenda:
+
+- Um aviso diário com a fila de hoje e, quando houver, os follow-ups pendentes.
+- Um segundo aviso para follow-ups vencidos, em horário próprio e com opção de desligar.
+
+Toque na notificação para abrir **Hoje** ou **Follow-ups**. As notificações são locais, agendadas no
+próprio aparelho; nada é enviado automaticamente. Na primeira ativação o Android pede permissão.
+As notificações funcionam no Expo Go; para o canal próprio `fila-do-dia`, use um development build
+(`npx expo run:android`) ou um build EAS.
+
+A **meta semanal** fica em **Ajustes → Meta semanal** e o progresso/sequência aparece em **Hoje**.
+A sequência considera os dias em que a meta diária foi batida e ainda não é quebrada pelo dia atual
+antes de ele terminar.
 
 ## Estrutura
 

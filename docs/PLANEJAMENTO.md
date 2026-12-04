@@ -16,13 +16,9 @@ aceite. O que não estiver na versão atual entra na próxima — sem aumentar o
    banimento e respeita a regra 9 do documento original.
 2. **Offline primeiro.** A fila do dia funciona sem internet. O Supabase é sincronização, não
    dependência de operação.
-3. **IA só com fatos do kit.** Qualquer texto gerado (em versões futuras) só pode usar:
-   - R$ 29,90/mês;
-   - 14 dias grátis sem cartão;
-   - sem fidelidade;
-   - sem taxa por pedido.
-     Nada de promessa de posição no Google, número de clientes, desconto ou prazo que não esteja
-     no kit.
+3. **IA só com fatos do kit.** Qualquer texto gerado (variações locais, Meta AI ou versões
+   futuras) só pode usar os fatos da seção 8. Nada de promessa de posição no Google, número de
+   clientes, desconto ou prazo que não esteja no kit.
 4. **Opt-out é definitivo.** "Sem interesse" e "Não contatar" saem da fila e dos follow-ups.
    O bloqueio só é revertido por ação manual explícita.
 5. **Uma decisão por tela.** A pessoa está na rua, com uma mão. Cada tela responde "o que eu
@@ -104,6 +100,8 @@ Campos principais: `id`, `owner_id` (só remoto), `place_id`, `nome`, `cidade`, 
 ### `settings` e `sync_state` (só local)
 
 - `daily_goal` (padrão 20).
+- `weekly_goal` (padrão `daily_goal × 5`, arredondado para dezena).
+- `routine_enabled`, `routine_time`, `routine_followup_enabled` e `routine_followup_time`.
 - `last_pull_at` e `last_sync_at`.
 
 ### Máquina de estados
@@ -234,12 +232,15 @@ O app só vê o lead depois de **Ajustes → Sincronizar agora**.
       refazendo o link `wa.me` com o telefone validado.
 - [ ] Teste de campo com uma planilha real de leads (depende de uso no aparelho).
 
-### v1.2 — Rotina e lembretes
+### v1.2 — Rotina e lembretes (entregue)
 
-- Notificação local no horário escolhido ("sua fila está pronta").
-- Lembrete de follow-ups vencidos.
-- Meta semanal além da diária; sequência de dias batendo meta.
-- Atalhos rápidos (widget/notificação) para abrir Hoje.
+- [x] Notificação local no horário escolhido ("sua fila está pronta"), com contagem de leads e
+      follow-ups.
+- [x] Lembrete de follow-ups vencidos, com horário próprio e opção de desligar.
+- [x] Meta semanal além da diária; sequência de dias batendo meta.
+- [x] Atalho por notificação para abrir Hoje ou Follow-ups.
+- [ ] Widget de tela inicial (depende de biblioteca nativa e build de desenvolvimento; adiado até
+      validar a rotina no aparelho).
 
 ### v1.3 — IA assistiva (somente fatos do kit)
 

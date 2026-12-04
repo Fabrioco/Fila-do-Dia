@@ -3,6 +3,18 @@
 Todas as mudanças relevantes do Fila do Dia. O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] — 2026-12-04
+
+### Adicionado
+
+- Lembrete diário local no horário escolhido, com a contagem de leads novos e follow-ups na fila.
+- Segundo lembrete para follow-ups vencidos, com horário próprio e opção de desligar.
+- Toque na notificação abre **Hoje** (lembrete diário) ou **Follow-ups** (aviso de follow-up).
+- Meta semanal editável, com progresso e sequência de dias batendo a meta diária em **Hoje**.
+- Tela **Ajustes → Rotina** para ativar/desativar lembretes e ajustar horários de 30 em 30 minutos.
+- Canal Android `fila-do-dia`, com fallback para o canal padrão quando o sistema não permitir criá-lo.
+- Versão atualizada para `1.2.0` em `package.json` e `app.json`.
+
 ## [1.1.0] — 2026-12-04
 
 ### Adicionado
