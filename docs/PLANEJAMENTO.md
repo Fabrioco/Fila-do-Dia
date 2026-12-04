@@ -208,13 +208,17 @@ O app só vê o lead depois de **Ajustes → Sincronizar agora**.
 
 ## 7. Roadmap
 
-### v1.0.1 — Estabilização
+### v1.0.1 — Estabilização (entregue)
 
-- Corrigir bugs do uso real da Fase 0.
-- Ajustar textos das mensagens conforme resposta dos leads.
-- Melhorar estados vazios e mensagens de erro.
-- Revisar acessibilidade (toques, contraste, tamanho de fonte).
-- Identidade visual: ícone, splash e nome definitivos (hoje o template ainda usa assets padrão do Expo).
+- [x] Estados de erro com **Tentar novamente** e mensagens em português nas telas principais.
+- [x] Feedback de login, sincronização e seed diferenciando sucesso e erro.
+- [x] Acessibilidade: papéis, rótulos, estado selecionado e alvos de toque ≥ 44dp.
+- [x] Identidade visual: ícone, ícone adaptativo, splash, favicon e nome definitivos.
+- [ ] Corrigir bugs do uso real da Fase 0 (depende do teste de aceite em aparelho).
+- [ ] Ajustar textos das mensagens conforme resposta dos leads (depende de feedback de campo).
+
+> Os dois itens abertos acima só podem ser fechados com dados do uso real; o restante da
+> estabilização está implementado em `CHANGELOG.md`.
 
 ### v1.1 — Entrada de leads sem planilha
 

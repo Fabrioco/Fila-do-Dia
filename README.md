@@ -70,3 +70,4 @@ Os perfis estão em `eas.json`. O primeiro build cria o projeto no EAS e vincula
 
 - [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) — princípios, arquitetura, escopo da v1,
   critérios de aceite e roadmap (v1.1, v1.2, v1.3, v2, v3).
+- [CHANGELOG.md](CHANGELOG.md) — o que mudou em cada versão.
