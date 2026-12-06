@@ -16,18 +16,28 @@ import {
 
 import { LeadEditForm } from '@/components/lead-edit-form';
 import { MessageComposer } from '@/components/message-composer';
+import { QuickReplies } from '@/components/quick-replies';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
-import { getLead, listInteractions, registerTouch, saveNotes, setLeadStatus } from '@/db/leads';
+import {
+  getLead,
+  listInteractions,
+  registerReply,
+  registerTouch,
+  saveNotes,
+  setLeadStatus,
+} from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { formatDateTime, formatDue } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
+import { messageVariantLabel } from '@/lib/messages';
 import { syncRoutineReminders } from '@/lib/notifications';
 import { formatPhone } from '@/lib/phone';
+import { quickReplyLabel, type QuickReply } from '@/lib/quick-replies';
 import { openWhatsAppChat } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Interaction, type Lead, type LeadStatus, type TouchType } from '@/types';
 
@@ -69,6 +79,7 @@ export default function LeadDetailScreen() {
   const [savingNotes, setSavingNotes] = useState(false);
   const [editing, setEditing] = useState(false);
   const [composing, setComposing] = useState<TouchType | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -114,6 +125,16 @@ export default function LeadDetailScreen() {
   const sendTouch = useCallback((type: TouchType) => {
     setComposing(type);
   }, []);
+
+  const sendQuickReply = useCallback(
+    async (reply: QuickReply, text: string) => {
+      if (!lead) return;
+      const status = reply.status ?? (lead.status === 'cliente' ? null : 'respondeu');
+      await registerReply(db, lead, text, reply.id, status);
+      await load();
+    },
+    [db, lead, load],
+  );
 
   const changeStatus = useCallback(
     (action: Action) => {
@@ -350,6 +371,15 @@ export default function LeadDetailScreen() {
                     />
                   ))}
               </View>
+              <Button
+                label="Respostas rápidas"
+                variant="secondary"
+                className="mt-2"
+                onPress={() => setQuickOpen(true)}
+              />
+              <Text className="mt-3 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                Dica: envie à tarde, fora dos picos (11h30–13h30 e 18h30–21h30).
+              </Text>
             </Card>
           )}
 
@@ -405,30 +435,42 @@ export default function LeadDetailScreen() {
               />
             ) : (
               <View className="gap-2">
-                {interactions.map((item) => (
-                  <View
-                    key={item.id}
-                    className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <View className="flex-row items-center justify-between">
-                      <Text className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
-                        {item.tipo === 'status'
-                          ? 'Status'
-                          : item.tipo === 'nota'
-                            ? 'Nota'
-                            : (TOUCH_LABEL[item.tipo as TouchType] ?? item.tipo)}
-                      </Text>
-                      <Text className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {formatDateTime(item.created_at)}
-                      </Text>
+                {interactions.map((item) => {
+                  const baseLabel =
+                    item.tipo === 'status'
+                      ? 'Status'
+                      : item.tipo === 'nota'
+                        ? 'Nota'
+                        : item.tipo === 'resposta'
+                          ? 'Resposta'
+                          : (TOUCH_LABEL[item.tipo as TouchType] ?? item.tipo);
+                  const variantLabel =
+                    item.tipo === 'resposta'
+                      ? quickReplyLabel(item.variacao)
+                      : messageVariantLabel(item.tipo as TouchType, item.variacao);
+
+                  return (
+                    <View
+                      key={item.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <View className="flex-row items-center justify-between">
+                        <Text className="text-xs font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">
+                          {baseLabel}
+                          {variantLabel ? ` · ${variantLabel}` : ''}
+                        </Text>
+                        <Text className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {formatDateTime(item.created_at)}
+                        </Text>
+                      </View>
+                      {item.texto ? (
+                        <Text className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                          {item.texto}
+                        </Text>
+                      ) : null}
                     </View>
-                    {item.texto ? (
-                      <Text className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                        {item.texto}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
           </View>
@@ -440,11 +482,15 @@ export default function LeadDetailScreen() {
           lead={lead}
           type={composing}
           onClose={() => setComposing(null)}
-          onSent={async (text) => {
-            await registerTouch(db, lead, composing, text);
+          onSent={async (text, variant) => {
+            await registerTouch(db, lead, composing, text, variant);
             await load();
           }}
         />
+      ) : null}
+
+      {quickOpen ? (
+        <QuickReplies lead={lead} onClose={() => setQuickOpen(false)} onSent={sendQuickReply} />
       ) : null}
 
       {editing ? (

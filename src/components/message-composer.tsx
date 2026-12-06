@@ -16,7 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import { errorMessage } from '@/lib/errors';
-import { buildMessageVariants, buildMetaAiPrompt, extractMetaAiMessage } from '@/lib/messages';
+import {
+  buildMessageVariants,
+  buildMetaAiPrompt,
+  extractMetaAiMessage,
+  type MessageVariant,
+} from '@/lib/messages';
 import { openMetaAi, openWhatsApp } from '@/lib/whatsapp';
 import { TOUCH_LABEL, type Lead, type TouchType } from '@/types';
 
@@ -24,7 +29,7 @@ type Props = {
   lead: Lead;
   type: TouchType;
   onClose: () => void;
-  onSent: (text: string) => Promise<void> | void;
+  onSent: (text: string, variant: string) => Promise<void> | void;
 };
 
 export function MessageComposer({ lead, type, onClose, onSent }: Props) {
@@ -47,13 +52,29 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
     .filter(Boolean)
     .join(' · ');
 
-  const chooseVariant = (id: string, value: string) => {
-    if (id === selected) return;
-    setSelected(id);
-    setText(value);
-    setFromAi(false);
-    setCopied(false);
-    setError(null);
+  const chooseVariant = (variant: MessageVariant) => {
+    const apply = () => {
+      if (variant.id === selected) return;
+      setSelected(variant.id);
+      setText(variant.text);
+      setFromAi(false);
+      setCopied(false);
+      setError(null);
+    };
+
+    if (variant.requiresPreview) {
+      Alert.alert(
+        'A prévia já foi montada?',
+        'Esta variação afirma que você já montou uma prévia do cardápio. Só envie se isso for verdade.',
+        [
+          { text: 'Ainda não', style: 'cancel' },
+          { text: 'Sim, já montei', onPress: apply },
+        ],
+      );
+      return;
+    }
+
+    apply();
   };
 
   const askMetaAi = async () => {
@@ -128,7 +149,7 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
           void (async () => {
             setSaving(true);
             try {
-              await onSent(message);
+              await onSent(message, selected);
               onClose();
             } catch (cause) {
               Alert.alert('Erro ao salvar', errorMessage(cause));
@@ -186,7 +207,7 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
                   return (
                     <Pressable
                       key={variant.id}
-                      onPress={() => chooseVariant(variant.id, variant.text)}
+                      onPress={() => chooseVariant(variant)}
                       accessibilityRole="button"
                       accessibilityLabel={`Usar variação ${variant.label}`}
                       accessibilityState={{ selected: active }}
@@ -232,7 +253,7 @@ export function MessageComposer({ lead, type, onClose, onSent }: Props) {
               <View className="flex-row items-center gap-2">
                 <Ionicons name="sparkles-outline" size={16} color={icon} />
                 <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
-                  Gerar com Meta AI
+                  Opcional: gerar com Meta AI
                 </Text>
               </View>
               <Text className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">

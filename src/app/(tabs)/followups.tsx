@@ -121,8 +121,8 @@ export default function FollowUpsScreen() {
           lead={composing.lead}
           type={composing.type}
           onClose={() => setComposing(null)}
-          onSent={async (text) => {
-            await registerTouch(db, composing.lead, composing.type, text);
+          onSent={async (text, variant) => {
+            await registerTouch(db, composing.lead, composing.type, text, variant);
             await load();
           }}
         />

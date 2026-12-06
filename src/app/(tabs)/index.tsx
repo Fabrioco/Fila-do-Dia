@@ -212,8 +212,8 @@ export default function TodayScreen() {
           lead={composing}
           type="m1"
           onClose={() => setComposing(null)}
-          onSent={async (text) => {
-            await registerTouch(db, composing, 'm1', text);
+          onSent={async (text, variant) => {
+            await registerTouch(db, composing, 'm1', text, variant);
             await load();
           }}
         />
