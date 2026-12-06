@@ -56,6 +56,8 @@
     "web": "expo start --web",
     "leads:apify": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/apify-leads.mjs",
     "test:leads": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/apify-leads.test.mjs",
+    "test:messages": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/messages.test.mjs",
+    "test": "npm run test:leads && npm run test:messages",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"*.{js,json}\" \"docs/*.md\"",
