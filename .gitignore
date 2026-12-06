@@ -41,6 +41,9 @@ leads/
 # estado local do Supabase CLI
 supabase/.temp/
 
+# workflows locais do n8n (podem conter segredos)
+n8n/
+
 # typescript
 *.tsbuildinfo
 
