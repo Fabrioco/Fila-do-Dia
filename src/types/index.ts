@@ -42,6 +42,7 @@ export type Interaction = {
   lead_id: string;
   tipo: string;
   texto: string | null;
+  variacao: string | null;
   resultado: string | null;
   created_at: string;
   updated_at: string;

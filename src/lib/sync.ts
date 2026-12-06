@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { nowIso } from '@/lib/date';
 import { getSupabase } from '@/lib/supabase';
-import type { Lead, SyncResult } from '@/types';
+import type { Interaction, Lead, SyncResult } from '@/types';
 
 const LAST_PULL_KEY = 'last_pull_at';
 const LAST_SYNC_KEY = 'last_sync_at';
@@ -88,12 +88,13 @@ async function upsertLocalInteraction(
   const now = nowIso();
   await db.runAsync(
     `INSERT INTO interactions (
-      id, lead_id, tipo, texto, resultado, created_at, updated_at, dirty, deleted
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+      id, lead_id, tipo, texto, variacao, resultado, created_at, updated_at, dirty, deleted
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
     ON CONFLICT(id) DO UPDATE SET
       lead_id = excluded.lead_id,
       tipo = excluded.tipo,
       texto = excluded.texto,
+      variacao = excluded.variacao,
       resultado = excluded.resultado,
       created_at = excluded.created_at,
       updated_at = excluded.updated_at,
@@ -103,6 +104,7 @@ async function upsertLocalInteraction(
       String(row.lead_id ?? ''),
       String(row.tipo ?? 'nota'),
       (row.texto as string | null) ?? null,
+      (row.variacao as string | null) ?? null,
       (row.resultado as string | null) ?? null,
       String(row.created_at ?? now),
       String(row.updated_at ?? now),
@@ -165,16 +167,9 @@ export async function syncNow(db: SQLiteDatabase): Promise<SyncResult> {
     }
   }
 
-  const dirtyInteractions = await db.getAllAsync<{
-    id: string;
-    lead_id: string;
-    tipo: string;
-    texto: string | null;
-    resultado: string | null;
-    created_at: string;
-    updated_at: string;
-    deleted: number;
-  }>('SELECT * FROM interactions WHERE dirty = 1');
+  const dirtyInteractions = await db.getAllAsync<Interaction>(
+    'SELECT * FROM interactions WHERE dirty = 1',
+  );
 
   if (dirtyInteractions.length > 0) {
     const rows = dirtyInteractions.map((item) => ({
@@ -183,6 +178,7 @@ export async function syncNow(db: SQLiteDatabase): Promise<SyncResult> {
       lead_id: item.lead_id,
       tipo: item.tipo,
       texto: item.texto,
+      variacao: item.variacao,
       resultado: item.resultado,
       created_at: item.created_at,
       updated_at: item.updated_at,

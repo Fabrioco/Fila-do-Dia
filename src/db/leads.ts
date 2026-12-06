@@ -171,6 +171,7 @@ export async function registerTouch(
   lead: Lead,
   tipo: TouchType,
   texto: string,
+  variacao?: string | null,
 ): Promise<void> {
   const now = nowIso();
   const next = NEXT_TOUCH[tipo];
@@ -186,9 +187,48 @@ export async function registerTouch(
 
     await db.runAsync(
       `INSERT INTO interactions
-         (id, lead_id, tipo, texto, resultado, created_at, updated_at, dirty, deleted)
-       VALUES (?, ?, ?, ?, NULL, ?, ?, 1, 0)`,
-      [newId(), lead.id, tipo, texto, now, now],
+         (id, lead_id, tipo, texto, variacao, resultado, created_at, updated_at, dirty, deleted)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 1, 0)`,
+      [newId(), lead.id, tipo, texto, variacao ?? null, now, now],
+    );
+  });
+}
+
+/**
+ * Registra uma resposta enviada depois que o dono reagiu. Não altera o status
+ * a menos que `status` seja informado (ex.: "Sem interesse" → não contatar).
+ */
+export async function registerReply(
+  db: SQLiteDatabase,
+  lead: Lead,
+  texto: string,
+  variacao?: string | null,
+  status?: LeadStatus | null,
+): Promise<void> {
+  const now = nowIso();
+
+  await db.withTransactionAsync(async () => {
+    if (status) {
+      await db.runAsync(
+        `UPDATE leads
+         SET status = ?, proxima_acao_em = NULL, ultima_interacao_em = ?, updated_at = ?, dirty = 1
+         WHERE id = ?`,
+        [status, now, now, lead.id],
+      );
+    } else {
+      await db.runAsync(
+        `UPDATE leads
+         SET ultima_interacao_em = ?, updated_at = ?, dirty = 1
+         WHERE id = ?`,
+        [now, now, lead.id],
+      );
+    }
+
+    await db.runAsync(
+      `INSERT INTO interactions
+         (id, lead_id, tipo, texto, variacao, resultado, created_at, updated_at, dirty, deleted)
+       VALUES (?, ?, 'resposta', ?, ?, NULL, ?, ?, 1, 0)`,
+      [newId(), lead.id, texto, variacao ?? null, now, now],
     );
   });
 }

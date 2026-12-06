@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS leads (
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS interactions (
   lead_id TEXT NOT NULL,
   tipo TEXT NOT NULL,
   texto TEXT,
+  variacao TEXT,
   resultado TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
