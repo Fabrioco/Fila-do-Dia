@@ -35,6 +35,9 @@ yarn-error.*
 .env*.local
 !.env.example
 
+# leads exportados (contêm telefone de terceiros — não comitar)
+leads/
+
 # typescript
 *.tsbuildinfo
 

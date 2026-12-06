@@ -40,13 +40,43 @@ Sem essas variáveis o app funciona 100% offline no SQLite.
 
 Em **Leads → Importar CSV** ou **Ajustes → Dados → Importar leads (CSV)**. É possível colar o
 conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
-
 - Cabeçalho obrigatório: `nome` e `telefone`.
 - Opcionais: `cidade`, `bairro`, `email`, `instagram`, `site`, `endereco`, `maps_url`, `nota`,
   `avaliacoes`, `origem` e `place_id`.
 - Separadores `,`, `;` e tabulação são detectados automaticamente.
 - Telefones são validados (DDD + 9º dígito) e normalizados para `55...`.
 - Duplicados por telefone ou `place_id` aparecem na prévia e não são importados.
+
+### Buscar leads no Google Maps (Apify)
+
+O script `scripts/apify-leads.mjs` raspa lanchonetes/restaurantes, descarta fixos e mantém só
+**celulares (DDD + 9)** — os que dá para abrir no WhatsApp. Custo no plano FREE do Apify:
+~US$ 1,50 por 1.000 lugares; por isso todo run tem teto de lugares e de gasto.
+
+1. Crie um token em **Apify → Settings → Integrations → API tokens** e coloque no `.env.local`:
+   ```bash
+   APIFY_TOKEN=apify_api_...
+   SUPABASE_SERVICE_ROLE_KEY=...   # só se for gravar direto no Supabase
+   SUPABASE_OWNER_ID=...           # UUID do usuário em auth.users
+   ```
+2. Rode uma região:
+   ```bash
+   npm run leads:apify -- \
+     --location "Campinas, São Paulo, Brazil" \
+     --max-per-search 100 --budget 0.60 \
+     --out leads/campinas.csv
+   ```
+3. Importe o CSV em **Leads → Importar CSV** (prévia antes de salvar).
+
+Opções úteis:
+
+- `--push` grava direto em `fila_leads` no Supabase (pula telefones já existentes).
+- `--terms "lanchonete,restaurante,hamburgueria,pizzaria"` troca os termos de busca.
+- `--dataset <id>` reprocessa um dataset que já existe, **sem gastar crédito**.
+- `--include-landline` mantém telefones fixos.
+- `--location` pode ser repetido para varrer várias cidades na mesma execução.
+
+As planilhas geradas ficam em `leads/` (gitignored, porque contêm telefone de terceiros).
 
 ### Mensagens personalizadas
 
