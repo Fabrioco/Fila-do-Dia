@@ -10,34 +10,42 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Screen } from '@/components/ui/screen';
 import { Stat } from '@/components/ui/stat';
-import { listQueue, registerTouch } from '@/db/leads';
+import { listFollowUps, listQueue, registerTouch } from '@/db/leads';
 import { useDatabase } from '@/db/provider';
 import { getDashboard } from '@/db/settings';
-import { formatLongDate } from '@/lib/date';
+import { formatDue, formatLongDate } from '@/lib/date';
 import { errorMessage } from '@/lib/errors';
 import { syncRoutineReminders } from '@/lib/notifications';
-import type { Dashboard, Lead } from '@/types';
+import type { Dashboard, Lead, TouchType } from '@/types';
 
 export default function TodayScreen() {
   const db = useDatabase();
   const router = useRouter();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [queue, setQueue] = useState<Lead[]>([]);
+  const [novos, setNovos] = useState<Lead[]>([]);
+  const [followUps, setFollowUps] = useState<Lead[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [composing, setComposing] = useState<Lead | null>(null);
+  const [composing, setComposing] = useState<{ lead: Lead; type: TouchType } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const data = await getDashboard(db);
       const remaining = Math.max(data.dailyGoal - data.sentToday, 0);
-      const next = await listQueue(db, remaining);
+
+      const [nextNovos, nextFollows] = await Promise.all([
+        listQueue(db, remaining),
+        listFollowUps(db),
+      ]);
+
       setDashboard(data);
-      setQueue(next);
+      setNovos(nextNovos);
+      setFollowUps(nextFollows);
       setError(null);
       void syncRoutineReminders(db);
     } catch (cause) {
-      setQueue([]);
+      setNovos([]);
+      setFollowUps([]);
       setError(errorMessage(cause, 'Não foi possível carregar a fila de hoje. Tente novamente.'));
     }
   }, [db]);
@@ -64,6 +72,7 @@ export default function TodayScreen() {
     [router],
   );
 
+  const totalDue = novos.length + followUps.length;
   const sent = dashboard?.sentToday ?? 0;
   const goal = dashboard?.dailyGoal ?? 20;
   const percent = goal > 0 ? Math.min(100, Math.round((sent / goal) * 100)) : 0;
@@ -72,6 +81,9 @@ export default function TodayScreen() {
   const weeklyPercent =
     weeklyGoal > 0 ? Math.min(100, Math.round((weeklySent / weeklyGoal) * 100)) : 0;
   const streak = dashboard?.streak ?? 0;
+
+  const fu1 = followUps.filter((l) => l.status === 'm1_enviada');
+  const fu2 = followUps.filter((l) => l.status === 'fu1_enviada');
 
   return (
     <Screen>
@@ -166,7 +178,7 @@ export default function TodayScreen() {
               Fila de hoje
             </Text>
             <Text className="text-xs text-slate-500 dark:text-slate-400">
-              {queue.length} lead(s)
+              {totalDue} lead(s)
             </Text>
           </View>
 
@@ -176,44 +188,94 @@ export default function TodayScreen() {
               description={error}
               onRetry={() => void load()}
             />
-          ) : queue.length === 0 ? (
+          ) : totalDue === 0 ? (
             <EmptyState
               icon={sent >= goal ? 'trophy-outline' : 'checkmark-done-outline'}
               title={sent >= goal ? 'Meta batida!' : 'Nada na fila agora'}
               description={
                 sent >= goal
                   ? 'Você já enviou a quantidade planejada para hoje. Volte amanhã.'
-                  : 'Todos os leads novos já foram trabalhados. Veja os follow-ups.'
+                  : 'Todos os leads novos já foram trabalhados e não há follow-ups para hoje.'
               }
             />
           ) : (
-            queue.map((lead) => (
-              <LeadCard
-                key={lead.id}
-                lead={lead}
-                actionLabel="Preparar M1"
-                actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
-                onAction={() => setComposing(lead)}
-                onOpen={() => openLead(lead)}
-              />
-            ))
-          )}
+            <View className="gap-6">
+              {novos.length > 0 && (
+                <View className="gap-3">
+                  <View className="flex-row items-center gap-2">
+                    <View className="h-2 w-2 rounded-full bg-brand-600" />
+                    <Text className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Mensagem 1 (Novos)
+                    </Text>
+                  </View>
+                  {novos.map((lead) => (
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      actionLabel="Preparar M1"
+                      actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
+                      onAction={() => setComposing({ lead, type: 'm1' })}
+                      onOpen={() => openLead(lead)}
+                    />
+                  ))}
+                </View>
+              )}
 
-          <Button
-            label="Ver follow-ups do dia"
-            variant="ghost"
-            onPress={() => router.push('/followups')}
-          />
+              {fu1.length > 0 && (
+                <View className="gap-3">
+                  <View className="flex-row items-center gap-2">
+                    <View className="h-2 w-2 rounded-full bg-amber-500" />
+                    <Text className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Mensagem 2 (Follow-up 1)
+                    </Text>
+                  </View>
+                  {fu1.map((lead) => (
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      actionLabel="Preparar FU1"
+                      actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
+                      hint={formatDue(lead.proxima_acao_em)}
+                      onAction={() => setComposing({ lead, type: 'fu1' })}
+                      onOpen={() => openLead(lead)}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {fu2.length > 0 && (
+                <View className="gap-3">
+                  <View className="flex-row items-center gap-2">
+                    <View className="h-2 w-2 rounded-full bg-rose-500" />
+                    <Text className="text-sm font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                      Mensagem 3 (Follow-up 2)
+                    </Text>
+                  </View>
+                  {fu2.map((lead) => (
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      actionLabel="Preparar FU2"
+                      actionHint="Abre a mensagem personalizada para revisar antes do WhatsApp."
+                      hint={formatDue(lead.proxima_acao_em)}
+                      onAction={() => setComposing({ lead, type: 'fu2' })}
+                      onOpen={() => openLead(lead)}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
         </View>
       </ScrollView>
 
       {composing ? (
         <MessageComposer
-          lead={composing}
-          type="m1"
+          lead={composing.lead}
+          type={composing.type}
           onClose={() => setComposing(null)}
           onSent={async (text, variant) => {
-            await registerTouch(db, composing, 'm1', text, variant);
+            await registerTouch(db, composing.lead, composing.type, text, variant);
             await load();
           }}
         />
@@ -221,3 +283,4 @@ export default function TodayScreen() {
     </Screen>
   );
 }
+
