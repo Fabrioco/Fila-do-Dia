@@ -49,9 +49,16 @@ conteúdo ou escolher um arquivo `.csv`; nada é salvo antes da prévia.
 
 ### Buscar leads no Google Maps (Apify)
 
-O script `scripts/apify-leads.mjs` raspa lanchonetes/restaurantes, descarta fixos e mantém só
+Duas formas de buscar lanchonetes/restaurantes, ambas descartam fixos e mantêm só
 **celulares (DDD + 9)** — os que dá para abrir no WhatsApp. Custo no plano FREE do Apify:
-~US$ 1,50 por 1.000 lugares; por isso todo run tem teto de lugares e de gasto.
+~US$ 1,50 por 1.000 lugares; todo run tem teto de lugares e de gasto.
+
+**No app (recomendado):** **Leads → Buscar no Google Maps** (ou Ajustes → Dados). Cole o token
+do Apify uma vez — ele fica no armazenamento seguro do aparelho (Keychain/Keystore), não vai
+para o bundle. Escolha a cidade, os termos e quantos lugares por termo; o app mostra a prévia,
+importa para o banco local e, se você estiver logado, já sincroniza com o Supabase.
+
+**Pelo terminal:** o script `scripts/apify-leads.mjs` faz o mesmo e ainda grava CSV.
 
 1. Crie um token em **Apify → Settings → Integrations → API tokens** e coloque no `.env.local`:
    ```bash

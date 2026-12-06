@@ -655,9 +655,14 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <Button
+              label="Buscar no Google Maps"
+              className="mt-3"
+              onPress={() => router.push('/buscar')}
+            />
+            <Button
               label="Importar leads (CSV)"
               variant="secondary"
-              className="mt-3"
+              className="mt-2"
               onPress={() => router.push('/import')}
             />
             <Button

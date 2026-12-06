@@ -88,9 +88,16 @@ export default function LeadsScreen() {
               {leads.length} lead(s) neste filtro. Toque para abrir o detalhe.
             </Text>
             <Button
+              label="Buscar no Google Maps"
+              className="mt-3 self-start"
+              icon={<Ionicons name="map" size={16} color="#ffffff" />}
+              accessibilityHint="Abre a tela de busca de lanchonetes e restaurantes com celular"
+              onPress={() => router.push('/buscar')}
+            />
+            <Button
               label="Importar CSV"
               variant="secondary"
-              className="mt-3 self-start"
+              className="mt-2 self-start"
               icon={<Ionicons name="add" size={16} color={icon} />}
               accessibilityHint="Abre a tela para colar ou escolher uma planilha CSV"
               onPress={() => router.push('/import')}

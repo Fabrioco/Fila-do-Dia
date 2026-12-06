@@ -31,11 +31,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { normalizePhone } from '../src/lib/phone.ts';
+import { PRICE_PER_PLACE_USD, selectCellphoneLeads } from '../src/lib/apify-places.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ACTOR = 'compass~crawler-google-places';
-const PRICE_PER_PLACE_USD = 0.0015;
 const DEFAULT_TERMS = [
   'lanchonete',
   'restaurante',
@@ -232,72 +231,6 @@ async function fetchDatasetItems(datasetId) {
   }
 }
 
-// -------------------------------------------------------------------- leads
-
-function isClosed(item) {
-  return item.permanentlyClosed === true || item.temporarilyClosed === true;
-}
-
-function toLead(item) {
-  const nome = String(item.title ?? '').trim();
-  const phone = normalizePhone(item.phoneUnformatted || item.phone || '');
-  if (!nome || !phone.ok) return null;
-
-  return {
-    place_id: item.placeId ?? null,
-    nome,
-    cidade: String(item.city ?? '').trim(),
-    bairro: String(item.neighborhood ?? '').trim(),
-    telefone: phone.normalized,
-    fixo: phone.local.length === 10,
-    email: null,
-    instagram: null,
-    site: item.website || null,
-    endereco: item.address || null,
-    maps_url: item.url || null,
-    nota: typeof item.totalScore === 'number' ? item.totalScore : null,
-    avaliacoes: Number.isFinite(item.reviewsCount) ? item.reviewsCount : 0,
-    origem: 'google-maps',
-  };
-}
-
-function selectLeads(items, opts) {
-  const byPhone = new Map();
-  let semTelefone = 0;
-  let fixo = 0;
-  let fechado = 0;
-
-  for (const item of items) {
-    if (isClosed(item)) {
-      fechado += 1;
-      continue;
-    }
-    const lead = toLead(item);
-    if (!lead) {
-      semTelefone += 1;
-      continue;
-    }
-    if (lead.fixo && !opts.includeLandline) {
-      fixo += 1;
-      continue;
-    }
-    const current = byPhone.get(lead.telefone);
-    if (!current || lead.avaliacoes > current.avaliacoes) byPhone.set(lead.telefone, lead);
-  }
-
-  const leads = [...byPhone.values()];
-  return {
-    leads,
-    descartados: {
-      semTelefone,
-      fixo,
-      fechado,
-      semNome: 0,
-      duplicados: items.length - leads.length - semTelefone - fixo - fechado,
-    },
-  };
-}
-
 function toCsv(leads) {
   const columns = [
     'nome',
@@ -448,13 +381,13 @@ async function main() {
     }
 
     console.log(`  ${items.length} lugares raspados`);
-    const { leads, descartados } = selectLeads(items, opts);
+    const found = selectCellphoneLeads(items, { includeLandline: opts.includeLandline });
     console.log(
-      `  ${leads.length} celulares · descartados: ${descartados.fixo} fixos, ` +
-        `${descartados.semTelefone} sem telefone, ${descartados.fechado} fechados, ` +
-        `${descartados.duplicados} duplicados`,
+      `  ${found.leads.length} celulares · descartados: ${found.fixo} fixos, ` +
+        `${found.semTelefone} sem telefone, ${found.fechados} fechados, ` +
+        `${found.duplicatedPhones} duplicados`,
     );
-    todasAsLeads.push(...leads);
+    todasAsLeads.push(...found.leads);
   }
 
   const dedup = new Map();
@@ -483,4 +416,4 @@ const isDirectRun =
 
 if (isDirectRun) main().catch((error) => fail(error?.stack ?? String(error)));
 
-export { selectLeads, toCsv, toLead };
+export { toCsv };
