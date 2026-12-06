@@ -94,17 +94,37 @@ As planilhas geradas ficam em `leads/` (gitignored, porque contêm telefone de t
 
 Ao tocar em **Preparar M1**, **Preparar FU1** ou **Preparar FU2**, o app monta variações locais
 usando os dados públicos do lead (nome, bairro/cidade, nota e avaliações). A primeira opção da M1
-é a variação **Conversa**, no estilo:
+é a variação **Conversa**:
 
-> Opa, tudo bem? Aqui é o Fabrício, de Monte Mor, aqui do lado. Vi vocês aqui no bairro, vocês
-> estão com 4,8 de avaliação, o movimento deve ser forte. Pergunta rápida: quando bate o pico,
-> vocês ainda recebem pedido tudo aqui no WhatsApp? […] Quer que eu te mostre como ficaria o
-> cardápio de vocês? Deixo pronto em 10 min.
+> Oi, tudo bem? Aqui é o Fabrício, aqui da região. Vi a Thanks Burger no Cambuí, com 4,8 de
+> avaliação. Pergunta rápida: vocês recebem os pedidos pelo WhatsApp? Montei o OrderFlow, um
+> cardápio digital com link próprio: o cliente monta o pedido e chega organizado na cozinha, sem
+> comissão por pedido. Posso te mostrar como ficaria o de vocês? Se não for o momento, é só me
+> avisar.
+
+Regras das mensagens:
+
+- **"de Monte Mor"** só aparece quando o lead é de Monte Mor; nos outros casos, "aqui da região".
+- **Preço só no FU2 (dia 7)**. M1 e FU1 não falam de valor.
+- Nada de prometer Pix online, citar iFood ou percentual de comissão. O fato é "sem comissão por
+  pedido".
+- A variação **Prévia** pede confirmação: só envie se você já montou a prévia do cardápio.
+- Toda mensagem tem uma saída educada ("se não for o momento, é só me avisar").
+
+A variação escolhida fica gravada na interação (`variacao`), então dá para comparar a taxa de
+resposta de cada texto depois.
+
+Quando o dono responde, use **Respostas rápidas** no detalhe do lead:
+
+- **Quanto custa?** → preço, sem taxa por pedido e sem fidelidade.
+- **Já uso iFood** → link próprio e sem comissão, sem atacar o iFood.
+- **Manda mais informações** → print da cozinha e prévia do cardápio.
+- **Sem interesse** → despedida educada e o lead vira **Não contatar** automaticamente.
 
 Você escolhe uma variação, edita o texto se quiser e só então abre o WhatsApp. Nenhuma mensagem é
 enviada automaticamente.
 
-Também há a opção **Abrir Meta AI**:
+Também há a opção **Abrir Meta AI** (opcional):
 
 1. O app copia e abre um prompt com os dados do lead e as regras do kit na conversa da Meta AI
    dentro do WhatsApp (`wa.me/13135550002`).
@@ -112,8 +132,8 @@ Também há a opção **Abrir Meta AI**:
 3. Toque em **Colar resposta da IA** no app. Ele extrai a mensagem e refaz o link usando o
    telefone validado do lead, evitando número inventado.
 
-Esse contato da Meta AI não é uma API oficial e pode variar por país. Se não abrir, use as
-variações locais. Nenhum dado é enviado para fora do WhatsApp além do prompt que você mesmo envia.
+Revise sempre o texto da IA antes de enviar. Esse contato da Meta AI não é uma API oficial e pode
+variar por país. Se não abrir, use as variações locais.
 
 ### Rotina e lembretes
 
