@@ -75,6 +75,11 @@ Opções úteis:
 - `--dataset <id>` reprocessa um dataset que já existe, **sem gastar crédito**.
 - `--include-landline` mantém telefones fixos.
 - `--location` pode ser repetido para varrer várias cidades na mesma execução.
+- `--budget` limita **cada** cidade (o Apify aborta o run no teto); `--budget-total`
+  para tudo antes de estourar o saldo da conta.
+
+Regra prática: US$ 1,50 = 1.000 lugares = ~590 celulares (medido em Campinas).
+Com US$ 7 dá para ~4.600 lugares (≈ 2.700 leads chamáveis).
 
 As planilhas geradas ficam em `leads/` (gitignored, porque contêm telefone de terceiros).
 

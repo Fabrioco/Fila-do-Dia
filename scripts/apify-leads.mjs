@@ -5,6 +5,7 @@
  *
  * Custo: ~US$ 1,50 por 1.000 lugares raspados no plano FREE.
  * Sempre rode com --max-per-search e --budget: o run é abortado ao bater o teto.
+ * Com várias --location, use --budget-total para parar antes de estourar o saldo.
  *
  * Uso:
  *   node scripts/apify-leads.mjs --location "Campinas, São Paulo, Brazil" \
@@ -12,6 +13,11 @@
  *
  *   node scripts/apify-leads.mjs --location "Campinas, São Paulo, Brazil" \
  *     --max-per-search 100 --budget 0.60 --push
+ *
+ *   # Várias cidades com teto global de US$ 6,00
+ *   node scripts/apify-leads.mjs --location "Campinas, SP, Brazil" \
+ *     --location "Sumaré, SP, Brazil" --max-per-search 80 \
+ *     --budget 1.00 --budget-total 6.00 --push
  *
  *   # Reprocessa um dataset que já existe, sem gastar crédito:
  *   node scripts/apify-leads.mjs --dataset sFj7a1GOXMMZ3ffid --out leads/x.csv
@@ -69,6 +75,7 @@ function parseArgs(argv) {
     terms: DEFAULT_TERMS,
     maxPerSearch: 100,
     budgetUsd: 2,
+    totalBudgetUsd: null,
     out: null,
     dataset: null,
     push: false,
@@ -101,6 +108,9 @@ function parseArgs(argv) {
         break;
       case '--budget':
         opts.budgetUsd = Number(next());
+        break;
+      case '--budget-total':
+        opts.totalBudgetUsd = Number(next());
         break;
       case '--out':
         opts.out = next();
@@ -396,6 +406,7 @@ async function main() {
 
   const locations = opts.dataset ? ['dataset'] : opts.locations;
   const todasAsLeads = [];
+  let gastoAcumulado = 0;
 
   for (const location of locations) {
     console.log(`\n▶ ${location}`);
@@ -415,13 +426,22 @@ async function main() {
             'Baixe --max-per-search ou suba --budget.',
         );
       }
+      if (opts.totalBudgetUsd !== null && gastoAcumulado + estimativa > opts.totalBudgetUsd) {
+        fail(
+          `Teto global: US$ ${(gastoAcumulado + estimativa).toFixed(2)} passaria de ` +
+            `--budget-total US$ ${opts.totalBudgetUsd.toFixed(2)}. ` +
+            `Já foram ${gastoAcumulado.toFixed(2)}; parei em "${location}".`,
+        );
+      }
 
       const run = await startRun(location, opts);
       const final = await waitRun(run.id);
       const custo = final.usageTotalUsd ?? final.usage?.totalUsd;
+      gastoAcumulado += custo === undefined ? estimativa : Number(custo);
       console.log(
         `  ${final.status} · ${final.stats?.computeUnits ?? '?'} CU` +
-          (custo !== undefined ? ` · US$ ${Number(custo).toFixed(4)}` : ''),
+          (custo !== undefined ? ` · US$ ${Number(custo).toFixed(4)}` : '') +
+          ` · acumulado US$ ${gastoAcumulado.toFixed(2)}`,
       );
       if (final.status !== 'SUCCEEDED') fail(`Run terminou como ${final.status}.`);
       items = await fetchDatasetItems(final.defaultDatasetId);
