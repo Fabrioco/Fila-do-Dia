@@ -1,5 +1,5 @@
-import { TOUCH_LABEL, type Lead, type TouchType } from '@/types';
-import { waPhone } from '@/lib/phone';
+import { TOUCH_LABEL, type Lead, type TouchType } from '../types/index.ts';
+import { waPhone } from './phone.ts';
 
 type MessageLead = Pick<Lead, 'nome' | 'bairro' | 'cidade' | 'nota' | 'avaliacoes'>;
 
@@ -7,24 +7,42 @@ export type MessageVariant = {
   id: string;
   label: string;
   text: string;
+  /** Só deve ser enviada se a prévia do cardápio já foi montada. */
+  requiresPreview?: boolean;
 };
 
-const KIT_FACTS = 'R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.';
 const SENDER_NAME = 'Fabrício';
 const SENDER_CITY = 'Monte Mor';
+
+/** Oferta curta: para mensagem fria, sem falar de preço. */
+export const KIT_SHORT = '14 dias grátis, sem cartão';
+/** Oferta completa: o preço entra só no dia 7 (FU2). */
+export const KIT_FULL =
+  'R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido';
+
+const VARIANT_LABELS: Record<TouchType, Record<string, string>> = {
+  m1: {
+    conversa: 'Conversa',
+    'abertura-curta': 'Abertura curta',
+    previa: 'Prévia',
+    'elogio-nota': 'Elogio à nota',
+  },
+  fu1: { retomada: 'Retomada' },
+  fu2: { 'teste-preco': 'Teste e preço' },
+};
+
+export function messageVariantLabel(
+  type: TouchType,
+  variantId: string | null | undefined,
+): string | null {
+  if (!variantId) return null;
+  if (variantId === 'meta-ai') return 'Meta AI';
+  return VARIANT_LABELS[type]?.[variantId] ?? variantId;
+}
 
 function ratingShort(lead: MessageLead): string | null {
   if (lead.nota == null) return null;
   return `${lead.nota.toFixed(1).replace('.', ',')} de avaliação`;
-}
-
-function place(lead: MessageLead): string {
-  return lead.bairro?.trim() || lead.cidade?.trim() || 'sua região';
-}
-
-function atPlace(lead: MessageLead): string {
-  if (lead.bairro?.trim()) return `no ${lead.bairro.trim()}`;
-  return `em ${lead.cidade?.trim() || 'sua região'}`;
 }
 
 function formatCount(value: number): string {
@@ -43,45 +61,78 @@ function ratingLine(lead: MessageLead): string | null {
   return `${nota} no Google`;
 }
 
-function firstName(lead: MessageLead): string {
-  return lead.nome?.trim() || 'pessoal';
+function normalizeCity(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/** "de Monte Mor" só quando o lead é de lá; nos outros casos, "aqui da região". */
+function senderOrigin(lead: MessageLead): string {
+  return normalizeCity(lead.cidade) === normalizeCity(SENDER_CITY)
+    ? `de ${SENDER_CITY}`
+    : 'aqui da região';
+}
+
+function atPlace(lead: MessageLead): string {
+  if (lead.bairro?.trim()) return `no ${lead.bairro.trim()}`;
+  if (lead.cidade?.trim()) return `em ${lead.cidade.trim()}`;
+  return 'na sua região';
 }
 
 /**
  * Mensagens geradas localmente a partir dos dados públicos do lead.
- * Fatos permitidos: R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade,
- * sem taxa por pedido, link próprio, PIX, pedido organizado para a cozinha,
- * sem a comissão de 30% do iFood, sem erro de anotação e cardápio em 10 min.
+ *
+ * Fatos permitidos: link próprio por cliente, cliente monta o pedido, pedido
+ * chega organizado para a cozinha, sem comissão por pedido, cardápio em 10 min,
+ * 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido. Preço só no FU2.
+ *
+ * Proibido: prometer Pix online, citar iFood ou percentual de comissão, afirmar
+ * que a prévia já foi montada.
  */
 export function buildMessageVariants(lead: MessageLead, type: TouchType): MessageVariant[] {
-  const nome = firstName(lead);
-  const where = place(lead);
-  const rating = ratingLine(lead);
+  const nome = lead.nome?.trim() || 'seu negócio';
   const nota = ratingShort(lead);
+  const rating = ratingLine(lead);
+  const origin = senderOrigin(lead);
 
   if (type === 'm1') {
     return [
       {
         id: 'conversa',
         label: 'Conversa',
-        text: `Opa, tudo bem? Aqui é o ${SENDER_NAME}, de ${SENDER_CITY}, aqui do lado.\nVi vocês aqui ${atPlace(lead)}${nota ? `, vocês estão com ${nota}` : ''}, o movimento deve ser forte.\nPergunta rápida: quando bate o pico, vocês ainda recebem pedido tudo aqui no WhatsApp? Tipo "1 lanche + 1 suco, entrega ${atPlace(lead)}"?\nEu montei o OrderFlow pra galera daqui da nossa região. Te entrego um link só seu, o cliente monta o pedido, paga no PIX e já cai organizado pra cozinha. Sem iFood comendo 30%, sem erro de anotação.\nQuer que eu te mostre como ficaria o cardápio de vocês? Deixo pronto em 10 min.`,
+        text: [
+          `Oi, tudo bem? Aqui é o ${SENDER_NAME}, ${origin}.`,
+          `Vi a ${nome} ${atPlace(lead)}${nota ? `, com ${nota}` : ''}.`,
+          'Pergunta rápida: vocês recebem os pedidos pelo WhatsApp?',
+          'Montei o OrderFlow, um cardápio digital com link próprio: o cliente monta o pedido e chega organizado na cozinha, sem comissão por pedido.',
+          'Posso te mostrar como ficaria o de vocês? Se não for o momento, é só me avisar.',
+        ].join('\n'),
       },
       {
-        id: 'prova-social',
-        label: 'Prova social',
-        text: `Oi, ${nome}! Tudo bem? Sou do Order Flow. Vi que vocês atendem em ${where}${
-          rating ? ` e têm ${rating}` : ''
-        }. O Order Flow é um cardápio digital para lanchonetes e restaurantes: ${KIT_FACTS} Posso te mostrar como ficaria o cardápio de vocês?`,
-      },
-      {
-        id: 'direto',
-        label: 'Direto ao ponto',
-        text: `Oi, ${nome}! Sou do Order Flow. Vou direto ao ponto: o Order Flow é um cardápio digital para lanchonetes e restaurantes. ${KIT_FACTS} Se fizer sentido para vocês, posso te mostrar uma prévia do cardápio.`,
+        id: 'abertura-curta',
+        label: 'Abertura curta',
+        text: `Oi, tudo bem? Aqui é o ${SENDER_NAME}, ${origin}. Esse é o WhatsApp da ${nome}? Tenho uma ideia para organizar os pedidos de vocês e queria te explicar em 1 minuto. Se não for o momento, é só me avisar.`,
       },
       {
         id: 'previa',
         label: 'Prévia',
-        text: `Oi, ${nome}! Tudo bem? Sou do Order Flow. Montei uma ideia de como o cardápio digital de vocês poderia ficar: ${KIT_FACTS} Quer que eu te envie a prévia?`,
+        requiresPreview: true,
+        text: `Oi, tudo bem? ${SENDER_NAME} aqui. Montei uma prévia de como o cardápio digital da ${nome} poderia ficar, só para você ver. Posso te mandar? Sem compromisso.`,
+      },
+      {
+        id: 'elogio-nota',
+        label: 'Elogio à nota',
+        text: [
+          `Oi, ${nome}! Tudo bem? ${SENDER_NAME} aqui.`,
+          rating
+            ? `Vi que vocês estão com ${nota} no Google — parabéns pelo atendimento.`
+            : 'Vi o trabalho de vocês no Google.',
+          'Montei o OrderFlow, um cardápio digital com link próprio: o cliente monta o pedido e chega organizado na cozinha, sem comissão por pedido.',
+          'Posso te mostrar como ficaria o de vocês? Se não for o momento, é só me avisar.',
+        ].join('\n'),
       },
     ];
   }
@@ -91,40 +142,16 @@ export function buildMessageVariants(lead: MessageLead, type: TouchType): Messag
       {
         id: 'retomada',
         label: 'Retomada',
-        text: `Oi, ${nome}! Passando para retomar: conseguiu ver minha mensagem sobre o cardápio digital do Order Flow? ${KIT_FACTS} Quer que eu te envie uma prévia de como ficaria para vocês?`,
-      },
-      {
-        id: 'direto',
-        label: 'Direto',
-        text: `Oi, ${nome}! Só passando para lembrar: o Order Flow deixa o cardápio digital pronto para os clientes de ${where}. ${KIT_FACTS} Quer testar?`,
-      },
-      {
-        id: 'prova-social',
-        label: 'Prova social',
-        text: `Oi, ${nome}! Voltei aqui por causa do cardápio digital do Order Flow.${
-          rating
-            ? ` Vocês têm ${rating}, e um cardápio digital ajudaria a manter esse atendimento bom.`
-            : ''
-        } ${KIT_FACTS} Posso te mostrar a prévia?`,
+        text: `Oi, ${nome}! ${SENDER_NAME} de novo, só passando para saber se você viu minha mensagem. Posso montar uma prévia do cardápio de vocês para você ver como fica? É rápido e sem compromisso.`,
       },
     ];
   }
 
   return [
     {
-      id: 'ultimo-lembrete',
-      label: 'Último lembrete',
-      text: `Oi, ${nome}! Último lembrete: o Order Flow tem 14 dias grátis, sem cartão, sem fidelidade e sem taxa por pedido. Depois, R$ 29,90/mês. Quer testar com o cardápio de vocês?`,
-    },
-    {
-      id: 'sem-pressao',
-      label: 'Sem pressão',
-      text: `Oi, ${nome}! Vou encerrar por aqui para não incomodar. Se quiser testar o cardápio digital do Order Flow, são 14 dias grátis, sem cartão, sem fidelidade e sem taxa por pedido. Depois, R$ 29,90/mês. Fica à vontade para me chamar.`,
-    },
-    {
-      id: 'direto',
-      label: 'Direto',
-      text: `Oi, ${nome}! Passando uma última vez: o Order Flow tem 14 dias grátis, sem cartão, sem fidelidade e sem taxa por pedido. Depois, R$ 29,90/mês. Se fizer sentido, me chama que eu te mostro a prévia.`,
+      id: 'teste-preco',
+      label: 'Teste e preço',
+      text: `Oi, ${nome}! Última mensagem, prometo. Libero 14 dias grátis do OrderFlow para vocês testarem, sem cartão e sem fidelidade; depois, R$ 29,90/mês. Se fizer sentido, me responde "quero" que eu configuro. Se não for o momento, sem problema!`,
     },
   ];
 }
@@ -136,33 +163,28 @@ export function buildMessage(lead: MessageLead, type: TouchType): string {
 
 /**
  * Prompt enviado à Meta AI dentro do WhatsApp. Inclui os dados públicos do lead,
- * as regras do kit e o telefone validado para reduzir o risco de link inventado.
+ * o modelo da etapa e as regras do kit para reduzir o risco de promessa falsa.
  */
 export function buildMetaAiPrompt(lead: Lead, type: TouchType): string {
   const phone = waPhone(lead.telefone);
   const rating = ratingLine(lead);
-  const nota = ratingShort(lead);
+  const template = buildMessageVariants(lead, type)[0].text;
 
   const data = [
     `- Nome: ${lead.nome || 'não informado'}`,
     `- Cidade: ${lead.cidade?.trim() || 'não informada'}`,
     `- Bairro: ${lead.bairro?.trim() || 'não informado'}`,
-    `- Telefone para o link (use exatamente este): ${phone}`,
+    `- Telefone do lead (não invente outro): ${phone}`,
     rating ? `- Google: ${rating}` : null,
   ].filter((line): line is string => line !== null);
 
-  const template = [
-    `Opa, tudo bem? Aqui é o ${SENDER_NAME}, de ${SENDER_CITY}, aqui do lado.`,
-    `Vi a ${lead.nome || 'sua lanchonete'} aqui ${atPlace(lead)}${
-      nota ? `, vocês estão com ${nota}` : ''
-    }, o movimento deve ser forte.`,
-    `Pergunta rápida: quando bate o pico, vocês ainda recebem pedido tudo aqui no WhatsApp? Tipo "1 lanche + 1 suco, entrega ${atPlace(lead)}"?`,
-    'Eu montei o OrderFlow pra galera daqui da nossa região. Te entrego um link só seu, o cliente monta o lanche, paga no PIX e já cai organizado pra cozinha. Sem iFood comendo 30%, sem erro de anotação.',
-    'Quer que eu te mostre como ficaria o cardápio de vocês? Deixo pronto em 10 min.',
-  ].join('\n');
+  const priceRule =
+    type === 'fu2'
+      ? `- Nesta etapa pode falar do preço: ${KIT_FULL}.`
+      : `- NÃO fale de preço nesta etapa. No máximo mencione a oferta curta: ${KIT_SHORT}.`;
 
   return [
-    'Preciso de uma mensagem de prospecção do Order Flow para o lead abaixo.',
+    'Preciso de uma mensagem de prospecção do OrderFlow para o lead abaixo.',
     '',
     'DADOS DO LEAD:',
     ...data,
@@ -176,14 +198,16 @@ export function buildMetaAiPrompt(lead: Lead, type: TouchType): string {
     '',
     'REGRAS:',
     '- Escreva em português do Brasil, com tom de conversa, próximo e direto.',
-    '- Mantenha a estrutura: saudação, contexto do lead, pergunta sobre pedidos no WhatsApp, apresentação do OrderFlow e convite para ver o cardápio.',
+    '- Mantenha a estrutura da etapa: na M1, saudação + contexto + pergunta sobre pedidos + apresentação + convite; nos follow-ups, retomada curta.',
     '- Use no máximo 5 parágrafos curtos, como no modelo.',
-    '- Use o nome do lead com o artigo correto (a lanchonete, o restaurante, a pizzaria).',
-    '- Adapte "lanche" para o tipo do negócio quando fizer sentido.',
     '- Se não houver bairro, use a cidade. Se não houver nota, omita a menção à avaliação.',
-    '- Fatos que você pode usar: link próprio por cliente, cliente monta o pedido, pagamento via PIX, pedido organizado para a cozinha, sem a comissão de 30% do iFood, sem erro de anotação, cardápio pronto em 10 minutos, R$ 29,90/mês, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.',
+    '- Fatos que você pode usar: link próprio por cliente, cliente monta o pedido, pedido chega organizado para a cozinha, sem comissão por pedido, cardápio pronto em 10 minutos, 14 dias grátis sem cartão, sem fidelidade e sem taxa por pedido.',
+    '- NÃO prometa pagamento online: o Pix online ainda não está disponível. Pode falar de dinheiro, Pix na entrega e cartão na entrega.',
+    '- NÃO cite iFood nem percentual de comissão. Diga apenas "sem comissão por pedido".',
+    '- NÃO afirme que a prévia do cardápio já foi montada; ofereça montá-la.',
+    '- Inclua uma saída educada ("se não for o momento, é só me avisar").',
+    priceRule,
     '- Não invente números, clientes, descontos, prazos ou funcionalidades fora dessa lista.',
-    '- Não invente outro telefone. O link deve usar exatamente o telefone informado.',
     '- Para FU1 e FU2, adapte o modelo para uma retomada curta, sem repetir a apresentação inteira.',
     '',
     'RESPONDA EXATAMENTE NESTE FORMATO:',
